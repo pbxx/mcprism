@@ -1,15 +1,15 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+### 0.2.0 release details
 
-### Desktop modernization
+#### Desktop modernization
 
 - Migrated the Electron main process, preload bridge, and Vue renderer to TypeScript. The renderer now uses a typed, sandboxed desktop bridge and a shared Pinia store for app state.
 - Updated Electron, Vue, Vite, Vitest, and other dependencies. Replaced npm's lockfile with Bun's and added type-checking to the build and packaging workflow.
 - Improved server address and port-range validation, made saved-state writes atomic, and fixed active-server tracking when an earlier saved entry is deleted.
 - Updated the packaged app to load the bundled renderer through relative paths and hash-based routing.
 
-### Bedrock LAN support
+#### Bedrock LAN support
 
 - Added NetherNet LAN discovery on UDP 7551 for Bedrock 26.70. Selecting the LAN listing transfers the player to the upstream server, which still handles authentication and allow-lists.
 - Kept legacy RakNet forwarding as a setting enabled by default for compatible upstreams. It can run alongside NetherNet on the same network adapter. Changing the RakNet toggle or secondary port range leaves NetherNet running.

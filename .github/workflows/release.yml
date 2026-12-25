@@ -1,0 +1,218 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      retry_tag:
+        description: Existing draft release tag to retry (leave blank to run Release Please)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    name: Prepare release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      tag: ${{ steps.draft.outputs.tag }}
+      sha: ${{ steps.draft.outputs.sha }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        if: inputs.retry_tag == ''
+      - name: Resolve draft and verify its source commit
+        id: draft
+        if: steps.release.outputs.release_created == 'true' || inputs.retry_tag != ''
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag_name || inputs.retry_tag }}
+          RELEASE_PR: ${{ steps.release.outputs.prNumber }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a release tag like v0.2.0."
+            exit 1
+          fi
+          is_draft=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')
+          if [[ "$is_draft" != true ]]; then
+            echo "::error::$RELEASE_TAG is already published."
+            exit 1
+          fi
+          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq '.object.sha')
+          if [[ -n "$RELEASE_PR" ]]; then
+            pr_sha=$(gh pr view "$RELEASE_PR" --repo "$GITHUB_REPOSITORY" --json mergeCommit --jq '.mergeCommit.oid')
+            if [[ "$tag_sha" != "$pr_sha" ]]; then
+              echo "::error::$RELEASE_TAG does not point to the release PR commit."
+              exit 1
+            fi
+          fi
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "sha=$tag_sha" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build ${{ matrix.platform }} ${{ matrix.arch }}
+    needs: prepare
+    if: needs.prepare.outputs.tag != ''
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: win
+            arch: x64
+            runner: windows-2025
+          - platform: win
+            arch: arm64
+            runner: windows-2025
+          - platform: mac
+            arch: x64
+            runner: macos-15-intel
+          - platform: mac
+            arch: arm64
+            runner: macos-15
+          - platform: linux
+            arch: x64
+            runner: ubuntu-24.04
+          - platform: linux
+            arch: arm64
+            runner: ubuntu-24.04-arm
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.25.x'
+          cache: false
+      - name: Verify app version matches the release tag
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          if [[ "v$version" != "$RELEASE_TAG" ]]; then
+            echo "::error::App version $version does not match $RELEASE_TAG."
+            exit 1
+          fi
+      - run: bun install --frozen-lockfile
+      - name: Package desktop app and helper
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          args=("--$PLATFORM" "--$ARCH" --publish never)
+          if [[ "$PLATFORM" == mac ]]; then
+            # Re-sign the modified Electron bundle without a Developer ID certificate.
+            args+=(--config.mac.identity=- --config.mac.hardenedRuntime=false)
+          fi
+          bun run dist "${args[@]}" --config.artifactName='${productName}-${version}-${os}-${arch}.${ext}'
+      - name: Check expected packages
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          case "$PLATFORM" in
+            win) extensions=(exe) ;;
+            mac) extensions=(dmg zip) ;;
+            linux) extensions=(AppImage deb) ;;
+          esac
+          shopt -s nullglob
+          for extension in "${extensions[@]}"; do
+            files=(dist/*."$extension")
+            if [[ ${#files[@]} != 1 || ! -s "${files[0]}" ]]; then
+              echo "::error::Expected one nonempty .$extension package."
+              exit 1
+            fi
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-${{ matrix.platform }}-${{ matrix.arch }}
+          if-no-files-found: error
+          overwrite: true
+          compression-level: 0
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.zip
+            dist/*.AppImage
+            dist/*.deb
+
+  publish:
+    name: Publish release
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: release-assets
+          merge-multiple: true
+      - name: Upload packages and publish the draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+          RELEASE_SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          shopt -s nullglob
+          packages=(release-assets/*)
+          # Two Windows executables, two macOS DMGs and ZIPs, and two Linux AppImages and DEBs.
+          if [[ ${#packages[@]} != 10 ]]; then
+            echo "::error::Expected 10 release packages, found ${#packages[@]}."
+            exit 1
+          fi
+
+          # Use the committed changelog so the first release includes the hand-written notes.
+          awk -v version="${RELEASE_TAG#v}" '
+            /^## / {
+              if (found) exit
+              found = index($0, "## [" version "]") == 1 || $2 == version
+              next
+            }
+            found { print }
+          ' changelog.md > "$RUNNER_TEMP/mcprism-release-notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/mcprism-release-notes.md"; then
+            echo "::error::No changelog notes found for $RELEASE_TAG."
+            exit 1
+          fi
+
+          is_draft=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq '.isDraft')
+          if [[ "$is_draft" != true ]]; then
+            echo "::error::$RELEASE_TAG is already published."
+            exit 1
+          fi
+          tag_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" --jq '.object.sha')
+          if [[ "$tag_sha" != "$RELEASE_SHA" ]]; then
+            echo "::error::$RELEASE_TAG changed while packaging."
+            exit 1
+          fi
+          gh release upload "$RELEASE_TAG" "${packages[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false \
+            --notes-file "$RUNNER_TEMP/mcprism-release-notes.md"

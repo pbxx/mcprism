@@ -20,7 +20,16 @@ NetherNet discovers the active server over UDP 7551 and uses a brief local WebRT
 - Run `bun run typecheck` and `bun run test` for TypeScript and Vue changes. `bun run build` also verifies that the desktop and renderer bundles compile.
 - Use `bun run electron:start` to build and exercise the desktop app. `bun run dev` is a browser-only renderer preview and does not provide the desktop bridge.
 - Run `bun run build:helper` after changes to Go sources, the upstream patch, or the helper build. Run `bun run pack` on the relevant platform to check the packaged app and helper resources. Edit sources rather than generated output in `electron-dist/`, `vuedist/`, `helper-dist/`, or `dist/`.
+- [PR CI](.github/workflows/ci.yml) runs TypeScript checks and unit tests for PRs targeting `main`.
 - For changes to LAN behavior, verify discovery and joining separately. Check server switching, settings changes, restart, and cleanup when the change affects listener lifecycle. Record the platforms and clients actually tested in [docs/nethernet-handoff.md](docs/nethernet-handoff.md).
+
+## Releases
+
+- Use Conventional Commit titles when writing or suggesting commits and PRs. Use `feat:` for a user-facing feature (minor bump) and `fix:` for a user-facing fix (patch bump). Use `docs:`, `ci:`, or `chore:` for maintenance that should not trigger a release on its own. Write a short description of the change, such as `fix: recover LAN discovery after switching adapters`. Mark intentional breaking changes with `!` in the title or a `BREAKING CHANGE:` footer.
+- Release Please reads the commit messages that land on `main`. For a squash merge, use the prefixed PR title as the final squash commit title; intermediate branch commits don't determine the bump. For a regular merge, give the merge commit a prefixed title if it needs to describe the release-worthy change. A prefixed PR title alone does not replace the default `Merge pull request …` commit title.
+- Release Please maintains a PR updating `package.json`, `changelog.md`, and `.release-please-manifest.json`. Merge it when ready to ship.
+- [The release workflow](.github/workflows/release.yml) builds from the release PR commit for Windows, macOS, and Linux (x64 and arm64). It publishes the draft after all packages have been uploaded. macOS builds are ad hoc signed and are not notarized.
+- If packaging or upload fails, rerun the failed jobs. To start a fresh run for an existing draft, choose **Actions → Release → Run workflow** on `main` and enter its tag in `retry_tag`.
 
 ## Keep this guide current
 
