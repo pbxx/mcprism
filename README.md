@@ -19,18 +19,13 @@
 <br />
 <br />
 
-<h2 align="center">Setup</h2>
+## Setup
 
+Navigate to the latest release in the releases page, then download the binary for your platform.
 
-<p align="left">
-  Navigate to the latest release in the releases page, then download the binary for your platform.
-  <br /><br />
-  The Windows `.exe` is a portable executable, so no installation is needed. Simply open the application and add some servers! 
-  <br />
-  The MacOS `.dmg` installs like a normal MacOS/MacOSX application
-</p>
+The Windows `.exe` is a portable executable, so no installation is needed. Simply open the application and add some servers! 
 
-
+The MacOS `.dmg` installs like a normal MacOS/MacOSX application
 
 
 ## Development
