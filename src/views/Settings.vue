@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { isPortRange } from '../../shared/desktop'
+import { isPortRange, NETHERNET_PORT } from '../../shared/desktop'
 import { useDesktopStore } from '../stores/desktop'
 import proxyStatusBar from '../components/serverlist/proxyStatus.vue'
 import serverDivider from '../components/serverlist/serverlist-divider.vue'
@@ -53,12 +53,18 @@ function setLegacyRakNet(event: Event) {
                 </select>
                 <p v-else class="error">There was a problem loading your system's network adapters...</p>
             </div>
+            <serverDivider text="NetherNet"/>
+            <p class="settingsNote">
+                NetherNet is always on when a server is active. Allow inbound UDP from your local network
+                for nethernet-proxy: port {{ NETHERNET_PORT }} for discovery and additional
+                UDP ports automatically chosen for WebRTC joins.
+            </p>
             <serverDivider text="Legacy RakNet"/>
             <div class="form-check form-switch">
                 <input id="legacy-raknet" class="form-check-input" type="checkbox" role="switch" :checked="legacyRakNet" @change="setLegacyRakNet">
                 <label class="form-check-label" for="legacy-raknet">Legacy RakNet listener</label>
             </div>
-            <p class="settingsNote">RakNet uses UDP 19132 and a secondary port from this range. NetherNet uses UDP 7551 and separate WebRTC ports.</p>
+            <p class="settingsNote">RakNet uses UDP 19132 and a secondary port from this range.</p>
             <div class="settingsObject portRange">
                 <!--<p v-if="activeServerIndex != null && serverList.length">No active servers. Click the activate button on a server to begin. </p>-->
                 <input type="number" class="form-control" aria-label="Lowest RakNet port" v-model="lowPort" min="0" max="65535" @change="selectPortRange">
@@ -112,7 +118,15 @@ function setLegacyRakNet(event: Event) {
         height: calc(100% - 88px);
         overflow-x: hidden;
         overflow-y: auto;
-        padding: 18px 18px 0 18px;
+        padding: 18px 18px 12px;
+    }
+
+    .sl-bottom > .sl-divider {
+        margin-bottom: 6px;
+    }
+
+    .sl-bottom > .form-check {
+        margin-bottom: 8px;
     }
 
     .addServerButton > i {
@@ -131,7 +145,8 @@ function setLegacyRakNet(event: Event) {
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding: 18px;
+        padding: 0 18px;
+        margin-bottom: 16px;
     }
 
 
@@ -139,13 +154,15 @@ function setLegacyRakNet(event: Event) {
         color: var(--bodytext-color);
         font-size: 14px;
         font-family: "Open Sans Regular";
-        padding: 8px 18px 0 18px;
+        padding: 0 18px;
+        margin-bottom: 0;
     }
 
     
     .settingsObject.portRange {
         flex-direction: row;
         justify-content: center;
+        margin-bottom: 12px;
     }
 
     .settingsObject.portRange input {
@@ -164,10 +181,14 @@ function setLegacyRakNet(event: Event) {
     }
 
     .settingsNote {
-        padding: 8px 18px 0 18px;
+        padding: 0 18px;
         font-size: 12.9px;
         text-align: center;
-        margin-bottom: 0px!important;
+        margin-bottom: 12px;
+    }
+
+    .settingsNote:last-child {
+        margin-bottom: 0;
     }
 
     
