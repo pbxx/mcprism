@@ -1,10 +1,18 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
   publicDir: '../assets/public',
   site: 'https://pbxx.github.io',
-  base: '/mcprism',
+  base: '/lancube',
+  vite: {
+    server: {
+      fs: {
+        allow: [fileURLToPath(new URL('../', import.meta.url))],
+      },
+    },
+  },
   integrations: [
     starlight({
       title: 'LANCube',
@@ -25,11 +33,11 @@ export default defineConfig({
         {
           icon: 'github',
           label: 'GitHub',
-          href: 'https://github.com/pbxx/mcprism',
+          href: 'https://github.com/pbxx/lancube',
         },
       ],
       editLink: {
-        baseUrl: 'https://github.com/pbxx/mcprism/edit/main/site/',
+        baseUrl: 'https://github.com/pbxx/lancube/edit/main/site/',
       },
       sidebar: [
         {

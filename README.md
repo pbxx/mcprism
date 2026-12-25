@@ -22,7 +22,7 @@
 
 ## Setup
 
-Full installation, usage, network, and troubleshooting guides are available at the [LANCube documentation](https://pbxx.github.io/mcprism/).
+Full installation, usage, network, and troubleshooting guides are available at the [LANCube documentation](https://pbxx.github.io/lancube/).
 
 Navigate to the latest release in the releases page, then download the binary for your platform.
 

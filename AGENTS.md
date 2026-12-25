@@ -9,7 +9,7 @@ LANCube is a Tauri desktop app that makes a selected Minecraft Bedrock server di
 | `src/`, `shared/desktop.ts` | Vue/Pinia renderer and its typed desktop contract. `src/App.vue` subscribes to desktop events; the router uses hash history for packaged assets. `src/tauri-desktop.ts` implements the Tauri bridge. |
 | `src-tauri/` | Tauri commands, desktop/window lifecycle, application paths, and IPC. `tauri.conf.json` configures the Tauri shell and frontend build. |
 | `crates/lancube-core/` | Rust state, profile migration and persistence, upstream status probes, listener supervision, NetherNet, and legacy RakNet. |
-| `site/` | Standalone Astro Starlight documentation site published to GitHub Pages at `https://pbxx.github.io/mcprism/` by `.github/workflows/deploy-docs.yml`. User guides live in `site/src/content/docs/`; internal handoff notes stay in `docs/`. |
+| `site/` | Standalone Astro Starlight documentation site published to GitHub Pages at `https://pbxx.github.io/lancube/` by `.github/workflows/deploy-docs.yml`. User guides live in `site/src/content/docs/`; internal handoff notes stay in `docs/`. |
 
 NetherNet discovers the active server over UDP 7551 and uses a brief local WebRTC session to send a Bedrock Transfer. The client then connects directly to the upstream, which handles authentication. Legacy RakNet forwards UDP for compatible upstreams on port 19132 and a configurable secondary port. Both listeners share the selected network adapter; changes to the RakNet toggle or range must leave NetherNet running.
 

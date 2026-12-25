@@ -15,7 +15,7 @@ function addServer() {
         return
     }
     displayError.value = ''
-    window.lancube?.send({ command: 'addServer', address: serverAddress.value, name: "Donnie's Minecraft Server" })
+    window.lancube?.send({ command: 'addServer', address: serverAddress.value, name: 'Server' })
     serverAddress.value = ''
 }
 </script>

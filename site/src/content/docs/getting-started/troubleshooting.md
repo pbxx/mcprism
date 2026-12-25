@@ -49,4 +49,4 @@ The maintainer reported a headless Windows x64 Rust NetherNet join on iPhone
 verified through a real device join. Android and PS5 joins, plus native
 runtime checks on macOS and Linux, are still pending.
 
-If you find a reproducible issue, include your desktop OS and architecture, Minecraft version, upstream server, the log excerpt, and whether the failure happened before or after Transfer. Report it on the [LANCube issue tracker](https://github.com/pbxx/mcprism/issues).
+If you find a reproducible issue, include your desktop OS and architecture, Minecraft version, upstream server, the log excerpt, and whether the failure happened before or after Transfer. Report it on the [LANCube issue tracker](https://github.com/pbxx/lancube/issues).
