@@ -1,7 +1,5 @@
-<script>
-export default {
-    props: [ "text" ]
-}
+<script setup lang="ts">
+defineProps<{ text: string }>()
 </script>
 
 <template>

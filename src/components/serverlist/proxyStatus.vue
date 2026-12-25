@@ -1,21 +1,17 @@
-<script>
-export default {
-    inject: ['serverList', 'activeServerIndex'],
-    mounted() {
-        //console.log(this.serverList.length)
-        console.log(`This is happening in proxyStatus.vue`, this.activeServerIndex)
-    }, 
-    
-}
+<script setup lang="ts">
+import { storeToRefs } from 'pinia'
+import { useDesktopStore } from '../../stores/desktop'
+
+const { activeServer } = storeToRefs(useDesktopStore())
 </script>
 
 <template>
     <div class="prs-container">
         <span >Proxy status: </span>
-        <span class="prs-statusDisplay active" v-if="activeServerIndex != -1">active</span>
+        <span class="prs-statusDisplay active" v-if="activeServer">active</span>
         <span class="prs-statusDisplay" v-else>inactive</span>
-        <i v-if="activeServerIndex != -1" class="bi bi-arrow-left-right"></i>
-        <span v-if="activeServerIndex != -1">{{serverList[activeServerIndex].address}}</span>
+        <i v-if="activeServer" class="bi bi-arrow-left-right"></i>
+        <span v-if="activeServer">{{activeServer.address}}</span>
     </div>
 </template>
 

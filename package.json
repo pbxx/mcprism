@@ -1,41 +1,56 @@
 {
-  "name": "MCPrism",
+  "name": "mcprism",
+  "productName": "MCPrism",
   "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "electron-dist/main.cjs",
   "description": "A simple app that allows playing custom minecraft bedrock servers on consoles with LAN",
   "author": "PBX <airlew@gmail.com>",
-  "license" : "ISC",
+  "license": "ISC",
+  "packageManager": "bun@1.5.0",
+  "engines": {
+    "bun": ">=1.5.0",
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "bun run typecheck && bun run build:desktop && vite build",
+    "build:desktop": "bun build electron/main.ts electron/preload.ts --target=node --format=cjs --packages=external --outdir=electron-dist --entry-naming=[name].cjs",
+    "typecheck": "vue-tsc --noEmit && tsc --project tsconfig.node.json",
     "preview": "vite preview",
-    "test:unit": "vitest --environment jsdom --root src/",
+    "test": "bun run test:unit",
+    "test:unit": "vitest run --environment jsdom",
     "start": "electron .",
-    "electron:start": "vite build && electron .",
-    "pack": "electron-builder --dir",
-    "dist": "electron-builder"
+    "electron:start": "bun run build && electron .",
+    "pack": "bun run build && electron-builder --dir",
+    "dist": "bun run build && electron-builder"
   },
   "dependencies": {
-    "bootstrap": "^5.2.2",
-    "bootstrap-icons": "^1.9.1",
-    "gamedig": "^4.0.5",
-    "pinia": "^2.0.23",
-    "simpletype-js": "^2.0.6",
-    "udp-proxy": "^1.2.0",
-    "vue": "^3.2.41",
-    "vue-router": "^4.1.5"
+    "gamedig": "^5.3.3",
+    "udp-proxy": "^1.2.0"
   },
   "devDependencies": {
-    "@vitejs/plugin-vue": "^3.1.2",
-    "@vitejs/plugin-vue-jsx": "^2.0.1",
-    "@vue/test-utils": "^2.1.0",
-    "electron": "^21.2.0",
-    "electron-builder": "^23.6.0",
-    "jsdom": "^20.0.1",
-    "vite": "^3.1.8",
-    "vitest": "^0.24.3"
+    "@types/gamedig": "^5.0.3",
+    "@types/node": "^24.19.5",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/test-utils": "^2.6.0",
+    "bootstrap": "^5.3.9",
+    "bootstrap-icons": "^1.13.2",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "jsdom": "^31.3.0",
+    "pinia": "^4.1.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.7",
+    "vue-tsc": "^3.4.4"
   },
   "build": {
     "appId": "mcprism-app",
+    "files": ["electron-dist/**", "vuedist/**"],
     "mac": {
       "category": "app.category.entertainment"
     },
@@ -62,7 +77,7 @@
     },
     "win": {
       "target": "portable",
-      "icon": "icon.ico"
+      "icon": "build/mcprism.ico"
     }
   }
 }

@@ -1,65 +1,27 @@
-<script setup>
-import { get } from 'http';
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
 import proxyStatusBar from '../components/serverlist/proxyStatus.vue'
 import serverObject from '../components/serverlist/serverObject.vue'
 import serverDivider from '../components/serverlist/serverlist-divider.vue'
+import { useDesktopStore } from '../stores/desktop'
 
+const { serverList, activeServer, activeServerIndex, error: displayError } = storeToRefs(useDesktopStore())
+const serverAddress = ref('')
 
-</script>
+watch(displayError, (error, _previous, onCleanup) => {
+    if (!error) return
+    const timer = setTimeout(() => { displayError.value = '' }, 3500)
+    onCleanup(() => clearTimeout(timer))
+}, { immediate: true })
 
-<script>
-export default {
-    data: function() {
-        return {
-            serverAddress: '',
-            displayError: ''
-        }
-    },
-    computed: {
-        serverListArr() {
-            return this.serverList
-        },
-    },
-    mounted() {
-        window.ipcRenderer.receive('fromMain', (arg) => {
-        console.log(arg) // prints "pong" in the DevTools console
-            if (arg.command == 'errorAddingServer') {
-                //this is a server list update
-                this.showError(arg.error)
-            }
-        })
-    },
-    created() {
-        console.log(`This is happening in serverList.vue`, this.serverListArr.length)
-        console.log(`This is happening in serverList.vue`, this.serverAddress)
-    },
-    methods: {
-        addServer(test) {
-            //test ipc
-            console.log(test)
-            if (this.serverAddress) {
-                window.ipcRenderer.send('toMain', { command: 'addServer', address: this.serverAddress, name: "Donnie's Minecraft Server" })
-                this.serverAddress = ''
-            } else {
-                //server address is not valid
-                this.showError("No server address entered!")
-            }
-            
-        },
-        showError(err) {
-            this.displayError = err
-            setTimeout(() => {
-                this.displayError = ''
-            }, 3500)
-        },
-        getServerListLength() {
-            var len = this.serverList.length
-            return len
-        }
-    },
-    inject: ['serverList', 'activeServerIndex'],
-    
-    
+function addServer() {
+    if (!serverAddress.value) {
+        displayError.value = 'No server address entered!'
+        return
+    }
+    window.mcprism?.send({ command: 'addServer', address: serverAddress.value, name: "Donnie's Minecraft Server" })
+    serverAddress.value = ''
 }
 </script>
 
@@ -70,19 +32,18 @@ export default {
             <h1>My Servers</h1>
             <div class="input-group mb-3">
                 <input type="text" v-model="serverAddress" class="form-control" placeholder="Enter server address here" aria-label="Enter server address here" aria-describedby="button-addon1">
-                <button class="btn btn-success addServerButton" type="button" id="button-addon1" @click="addServer(11)"><i class="bi bi-plus"></i>Add Server</button>
+                <button class="btn btn-success addServerButton" type="button" id="button-addon1" @click="addServer"><i class="bi bi-plus"></i>Add Server</button>
             </div>
             <p v-if="displayError" class="errortext">{{displayError}}</p>
         </div>
         <div class="sl-bottom" :class="{ errored: displayError }">
             <serverDivider v-if="serverList.length > 0" text="Active Server"/>
             <div class="activeServerList">
-                <!--<p v-if="activeServerIndex != null && serverList.length">No active servers. Click the activate button on a server to begin. </p>-->
-                <serverObject v-if="serverList.length > 0" :isActiveServerDisplay="true" />
+                <serverObject v-if="serverList.length > 0" :server="activeServer" :index="activeServerIndex" is-active-server-display />
             </div>
             <serverDivider v-if="serverList.length > 0" text="Saved Servers"/>
             <div v-if="serverList.length > 0" class="serverList">
-                <serverObject v-for="(server, index) in serverList" :address="server" :index="index" />
+                <serverObject v-for="(server, index) in serverList" :key="index" :server="server" :index="index" />
                 
                 
             </div>

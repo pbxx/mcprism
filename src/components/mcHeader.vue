@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import windowButtons from '../components/windows-windowbuttons.vue'
 </script>
 

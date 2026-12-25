@@ -1,19 +1,15 @@
-<script>
-export default {
-    methods: {
-        closeWindow: function() {
-            console.log(`Window close requested...`)
-            window.ipcRenderer.send('toMain', { command: 'closeWindow' })
-        },
-        minimizeWindow: function() {
-            console.log(`Window minimize requested...`)
-            window.ipcRenderer.send('toMain', { command: 'minimizeWindow' })
-        }
-    },
-    inject: ['platform'],
-    updated() {
-        console.log(`WindowButtons updated! Platform is ${this.platform}, type: ${typeof(this.platform)}`)
-    }
+<script setup lang="ts">
+import { storeToRefs } from 'pinia'
+import { useDesktopStore } from '../stores/desktop'
+
+const { platform } = storeToRefs(useDesktopStore())
+
+function closeWindow() {
+    window.mcprism?.send({ command: 'closeWindow' })
+}
+
+function minimizeWindow() {
+    window.mcprism?.send({ command: 'minimizeWindow' })
 }
 </script>
 

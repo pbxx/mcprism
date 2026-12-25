@@ -1,62 +1,34 @@
-<script setup>
-import { get } from 'http';
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { isPortRange } from '../../shared/desktop'
+import { useDesktopStore } from '../stores/desktop'
 import proxyStatusBar from '../components/serverlist/proxyStatus.vue'
 import serverDivider from '../components/serverlist/serverlist-divider.vue'
 
+const { interfaceList, localPortRange, platform, error } = storeToRefs(useDesktopStore())
+const lowPort = ref<number | string>(localPortRange.value[0])
+const highPort = ref<number | string>(localPortRange.value[1])
 
-</script>
+watch(localPortRange, ([low, high]) => {
+    lowPort.value = low
+    highPort.value = high
+})
 
-<script>
-export default {
-    inject: ['activeServerIndex', 'interfaceList', 'selectedInterface', 'localPortRange'],
-    data: function() {
-        return {
-            //selectedInterface: {}
-            lowPort: 0,
-            highPort: 1,
-        }
-    },
-    created() {
-        console.log(`This is happening in Settings.vue`, this.selectedInterface)
-        this.lowPort = this.localPortRange[0]
-        this.highPort = this.localPortRange[1]
-    },
-    methods: {
-        selectInterface(event, index) {
-            window.ipcRenderer.send('toMain', { command: 'selectInterface', index })
-        },
-        selectPortRange(event) {
-            var newLocalPortRange = [ this.lowPort, this.highPort ]
-            if (this.validatePorts(this.lowPort, this.highPort)) {
-                window.ipcRenderer.send('toMain', { command: 'selectPortRange', newLocalPortRange })
-            }
-            
-        },
-        getServerListLength() {
-            var len = this.serverList.length
-            return len
-        },
-        validatePorts() {
-            var valid = true
-            if (this.highPort > 65535) {
-                valid = false
-                this.highPort = 65535
-            }
-            if (this.highPort < 0) {
-                valid = false
-                this.highPort = 0
-            }
-            if (this.lowPort > 65535) {
-                valid = false
-                this.lowPort = 65535
-            }
-            if (this.lowPort < 0) {
-                valid = false
-                this.lowPort = 0
-            }
-            return valid
-        }
-    },
+function selectInterface(event: Event) {
+    if (!(event.target instanceof HTMLSelectElement)) return
+    error.value = ''
+    window.mcprism?.send({ command: 'selectInterface', index: event.target.selectedIndex })
+}
+
+function selectPortRange() {
+    const newLocalPortRange = [lowPort.value, highPort.value]
+    if (!isPortRange(newLocalPortRange)) {
+        error.value = 'Enter a valid port range between 0 and 65535 with a port other than 19132.'
+        return
+    }
+    error.value = ''
+    window.mcprism?.send({ command: 'selectPortRange', newLocalPortRange })
 }
 </script>
 
@@ -71,8 +43,8 @@ export default {
             <p v-if="platform == 'darwin'" class="settingsNote"><em>Note: Selecting interfaces may not work in macOS... It is recommended to use 0.0.0.0</em></p>
             <div class="settingsObject">
                 <!--<p v-if="activeServerIndex != null && serverList.length">No active servers. Click the activate button on a server to begin. </p>-->
-                <select v-if="interfaceList.length > 0" class="form-select" multiple aria-label="multiple select example" @change="selectInterface($event, $event.target.selectedIndex)" >
-                    <option v-for="(iface, index) of interfaceList" :selected="iface.selected">{{iface.ipv4}} <span class="ifSubtitle">({{iface.ifKey}})</span></option>
+                <select v-if="interfaceList.length > 0" class="form-select" size="4" aria-label="Default network interface" @change="selectInterface">
+                    <option v-for="iface in interfaceList" :key="`${iface.ifKey}:${iface.ipv4}`" :selected="iface.selected">{{iface.ipv4}} ({{iface.ifKey}})</option>
                 </select>
                 <p v-else class="error">There was a problem loading your system's network adapters...</p>
             </div>
@@ -80,11 +52,12 @@ export default {
             <p class="settingsNote"><em>Bedrock proxy requires access to UDP port 19132, as well as a random selected one from the range below (default 49,000-65,535).</em></p>
             <div class="settingsObject portRange">
                 <!--<p v-if="activeServerIndex != null && serverList.length">No active servers. Click the activate button on a server to begin. </p>-->
-                <input type="number" class="form-control" v-model="lowPort" :min=0 :max=65535 @change="selectPortRange($event)">
+                <input type="number" class="form-control" v-model="lowPort" min="0" max="65535" @change="selectPortRange">
                 <span> - </span>
-                <input type="number" class="form-control" v-model="highPort" :min=0 :max=65535 @change="selectPortRange($event)">
+                <input type="number" class="form-control" v-model="highPort" min="0" max="65535" @change="selectPortRange">
             </div>
             <p class="settingsNote"><em>All changes are applied and saved automatically!</em></p>
+            <p v-if="error" class="error" role="alert">{{ error }}</p>
         </div>
     </div>
 </template>

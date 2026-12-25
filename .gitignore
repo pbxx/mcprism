@@ -12,6 +12,7 @@ node_modules
 dist
 dist-ssr
 vuedist
+electron-dist
 coverage
 *.local
 

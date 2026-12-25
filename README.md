@@ -35,6 +35,29 @@
 
 Currently tested on Windows and MacOS. 
 
+## Development
+
+Install [Bun](https://bun.sh/) 1.5 and a supported [Node.js](https://nodejs.org/) release:
+22.22.2+, 24.15+, or 26+. Bun manages dependencies, runs project scripts, and
+bundles Electron's TypeScript entry points. Vite builds the Vue renderer, and
+the desktop app runs on Electron. TypeScript is pinned to 6.0.x until `vue-tsc`
+supports TypeScript 7.
+
+```sh
+bun install --frozen-lockfile
+bun run electron:start
+```
+
+| Command | Purpose |
+| --- | --- |
+| `bun run dev` | Preview the Vue UI with hot reload. The desktop bridge is only available in Electron. |
+| `bun run typecheck` | Check Vue templates, TypeScript, and Electron entry points. |
+| `bun run test` | Run the Vue component tests with Vitest. |
+| `bun run build` | Type-check and build both the renderer and desktop code. |
+| `bun run start` | Launch Electron using an existing build. |
+| `bun run pack` | Build an unpacked desktop app in `dist/`. |
+| `bun run dist` | Build the configured distributable for the current platform. |
+
 <br />
 
 <h2 align="center">Screenshots</h2>
