@@ -50,6 +50,8 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      - run: bun run icons:generate
+      - run: bun install --frozen-lockfile
         working-directory: site
       - run: bun run build
         working-directory: site

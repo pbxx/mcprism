@@ -52,6 +52,14 @@ try {
     path.join(root, "assets", "icons", "lancube.ico"),
   );
   await copyGenerated(
+    path.join(standardOutput, "icon.ico"),
+    path.join(root, "assets", "public", "favicon.ico"),
+  );
+  await copyGenerated(
+    path.join(pngOutput, "32x32.png"),
+    path.join(root, "assets", "public", "favicon.png"),
+  );
+  await copyGenerated(
     path.join(pngOutput, "512x512.png"),
     path.join(root, "assets", "icons", "lancube-desktop-icon.png"),
   );
