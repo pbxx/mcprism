@@ -19,8 +19,9 @@ hero:
 ---
 
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+import mainScreenshot from '../../../../assets/images/docs/lancube-main.png';
+import settingsScreenshot from '../../../../assets/images/docs/lancube-settings.png';
 import onxbox from '../../../../assets/images/onxbox.gif';
-import screenshot from '../../../../assets/images/screenshot-dual.png';
 
 <CardGrid>
   <LinkCard
@@ -50,8 +51,8 @@ import screenshot from '../../../../assets/images/screenshot-dual.png';
 LANCube, formerly MCPrism, runs on a desktop alongside the players. Add the upstream server, activate it, and it appears in Minecraft's LAN Games list. Players connect directly to the upstream server, so Microsoft authentication and allow-lists work as usual.
 
 <div class="showcase">
-  <img src={screenshot.src} alt="LANCube showing an active server and a saved server list" />
-  <img src={onxbox.src} alt="Playing on a console connected to a server through LANCube" />
+  <img src={mainScreenshot.src} alt="LANCube main window showing the active server and saved servers" />
+  <img src={settingsScreenshot.src} alt="LANCube settings window showing network and listener options" />
 </div>
 
 ## How it works
@@ -59,3 +60,7 @@ LANCube, formerly MCPrism, runs on a desktop alongside the players. Add the upst
 - **NetherNet discovery** — current Bedrock clients find the active server on UDP port 7551. Selecting the LAN listing transfers the player to the real upstream hostname and port.
 - **Legacy RakNet support** — keep the legacy listener enabled for older clients and compatible RakNet upstreams. It runs alongside NetherNet on the same network adapter.
 - **No player setup** — players don't install LANCube, change DNS, or enter an IP address. LANCube only runs on the desktop.
+
+<div class="showcase showcase--console">
+  <img src={onxbox.src} alt="Playing on a console connected to a server through LANCube" loading="lazy" />
+</div>
