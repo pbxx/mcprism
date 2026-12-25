@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/pbxx/mcprism/compare/0.1.0...v0.2.0) (2026-12-25)
+
+
+### Features
+
+* modernize MCPrism and add Bedrock NetherNet LAN support ([#5](https://github.com/pbxx/mcprism/issues/5)) ([7101886](https://github.com/pbxx/mcprism/commit/7101886722dd28d89b7600e4e248709529a6638d))
+
 ### 0.2.0 release details
 
 #### Desktop modernization

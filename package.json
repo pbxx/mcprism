@@ -51,8 +51,16 @@
   "build": {
     "appId": "mcprism-app",
     "beforePack": "./helper/build.mjs",
-    "extraResources": [{ "from": "helper-dist/${os}-${arch}", "to": "nethernet" }],
-    "files": ["electron-dist/**", "vuedist/**"],
+    "extraResources": [
+      {
+        "from": "helper-dist/${os}-${arch}",
+        "to": "nethernet"
+      }
+    ],
+    "files": [
+      "electron-dist/**",
+      "vuedist/**"
+    ],
     "mac": {
       "category": "app.category.entertainment"
     },
