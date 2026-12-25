@@ -23,4 +23,4 @@
 - Added NetherNet server status and player counts alongside RakNet queries. The active server shows each listener's status, reports failures, and offers a retry. Join diagnostics are written to `lan-listeners.log`.
 - Bundled a pinned Go helper and its license notices with desktop packages. Players don't need Go installed.
 
-**Compatibility:** LAN discovery and joining TalonMC were verified on an iPhone using the Windows x64 portable build. Android and PS5 joins and remaining native desktop packaging and runtime checks are pending. See the [NetherNet handoff](docs/nethernet-handoff.md) for details.
+**Compatibility:** LAN discovery and joining an upstream server were verified on an iPhone using the Windows x64 portable build. Android and PS5 joins and remaining native desktop packaging and runtime checks are pending. See the [NetherNet handoff](docs/nethernet-handoff.md) for details.

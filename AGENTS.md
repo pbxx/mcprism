@@ -35,6 +35,10 @@ NetherNet discovers the active server over UDP 7551 and uses a brief local WebRT
 
 /src/assets/img/onxbox.gif is an important image. Not necessarily to have in the app, but to have in the repo. It is nostalgic and from a good memory of when this app first worked. 
 
+## Naming
+
+Use generic names in code, comments, tests, UI text, documentation, and changelog entries. Refer to "a server", "the server", "the active server", or "the upstream server" instead of hardcoding a specific community server name or hostname. When a concrete example address is needed, use a placeholder such as `bedrock.example.com:19132`.
+
 ## Keep this guide current
 
 Review this file whenever a change moves responsibilities, changes an entry point or process boundary, alters IPC or persisted state, or changes how the app is built, packaged, or verified. Update the affected sections in the same change so the architecture map and commands match the code. Keep user-facing setup in `README.md`, protocol and compatibility details in `docs/nethernet-handoff.md`, and release notes in `changelog.md`.

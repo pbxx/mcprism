@@ -82,4 +82,4 @@ If discovery works but joining fails, check `lan-listeners.log` in Electron’s 
 
 ## Compatibility
 
-The helper builds for Windows, macOS, and Linux on x64 and arm64. Its Transfer handshake targets Bedrock 26.70. The Windows x64 portable build has been verified from LAN discovery through to TalonMC on an iPhone. Native packaged runs on the other desktop targets and joins on Android and PS5 are still release checks. See the [handoff and test results](docs/nethernet-handoff.md).
+The helper builds for Windows, macOS, and Linux on x64 and arm64. Its Transfer handshake targets Bedrock 26.70. The Windows x64 portable build has been verified from LAN discovery through to joining an upstream server on an iPhone. Native packaged runs on the other desktop targets and joins on Android and PS5 are still release checks. See the [handoff and test results](docs/nethernet-handoff.md).

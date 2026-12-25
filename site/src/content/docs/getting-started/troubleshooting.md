@@ -46,6 +46,6 @@ If Minecraft shows the `MCPrism: <server name>` entry but the join fails:
 
 ## Compatibility and current testing
 
-The NetherNet path has been verified with the Windows x64 portable build and TalonMC on an iPhone (Bedrock protocol 2259). Android and PS5 joins, plus native runtime checks on other desktop platforms, are still being verified as part of release checks.
+The NetherNet path has been verified with the Windows x64 portable build and an upstream server on an iPhone (Bedrock protocol 2259). Android and PS5 joins, plus native runtime checks on other desktop platforms, are still being verified as part of release checks.
 
 If you find a reproducible issue, include your desktop OS and architecture, Minecraft version, upstream server, the log excerpt, and whether the failure happened before or after Transfer. Report it on the [MCPrism issue tracker](https://github.com/pbxx/mcprism/issues).
