@@ -1,14 +1,26 @@
-# MCPrism NetherNet implementation handoff
+# LANCube NetherNet implementation handoff
+
+> Historical implementation notes from when the app was named MCPrism.
 
 **Assessment date:** December 25, 2026
 
-**Goal:** Make MCPrism’s active server appear in Minecraft Bedrock’s LAN Games list and be joinable from current iOS, Android, and PS5 clients. MCPrism still runs on the desktop.
+**Status:** Historical design and verification notes from before the root
+Rust/Tauri cutover. The Electron and Go implementation described below has
+been removed; see [the current Rust verification record](rust-rewrite-handoff.md).
+
+**Goal:** Make LANCube’s active server appear in Minecraft Bedrock’s LAN Games list and be joinable from current iOS, Android, and PS5 clients. LANCube still runs on the desktop.
 
 ## Diagnosis
 
-MCPrism currently forwards IPv4 UDP traffic using [`electron/mcproxy.ts`](../electron/mcproxy.ts). It binds UDP `19132` and a second port picked from the configured range (`49000–65535` by default). Neither listener implements NetherNet discovery or joins. [Mojang made NetherNet the dedicated-server default in 26.50](https://learn.microsoft.com/en-us/minecraft/creator/documents/update1.26.50), and the [26.60 client transition](https://github.com/DanTheMan827/BedrockLan#why-there-are-two-paths) moved LAN discovery to NetherNet on UDP `7551`. Opening that port alone won't make the existing proxy answer NetherNet clients.
+At the time of this investigation, LANCube forwarded IPv4 UDP traffic with its
+Electron implementation. It bound UDP `19132` and a second port from the
+configured range (`49000–65535` by default). Neither listener implemented
+NetherNet discovery or joins. [Mojang made NetherNet the dedicated-server
+default in 26.50](https://learn.microsoft.com/en-us/minecraft/creator/documents/update1.26.50),
+and the [26.60 client transition](https://github.com/DanTheMan827/BedrockLan#why-there-are-two-paths)
+moved LAN discovery to UDP `7551`.
 
-On the test PC, MCPrism was listening at `10.88.0.54` on UDP `19132` and `59441`. Windows Firewall was disabled on the active Domain profile. The configured upstream, `bedrock.example.com:19132` (placeholder), returned HTTP 200 over both HTTP and HTTPS for `GET /v1/join`. The HTTPS response contained NetherNet server metadata, including protocol, version, player counts, and transport details. This confirms signaling reachability **from the PC**. The iPhone did not list the server through the current proxy; no iOS, Android, or PS5 NetherNet join has been verified.
+On the test PC, LANCube was listening at `10.88.0.54` on UDP `19132` and `59441`. Windows Firewall was disabled on the active Domain profile. The configured upstream, `bedrock.example.com:19132` (placeholder), returned HTTP 200 over both HTTP and HTTPS for `GET /v1/join`. The HTTPS response contained NetherNet server metadata, including protocol, version, player counts, and transport details. This confirms signaling reachability **from the PC**. The iPhone did not list the server through the current proxy; no iOS, Android, or PS5 NetherNet join has been verified.
 
 ## Recommended approach
 
@@ -40,7 +52,13 @@ Use a desktop NetherNet helper for discovery and the initial join. When a client
 
 ## Implementation and verification
 
-MCPrism builds [NetherNetProxy v0.2.1 at `2dd77a2`](https://github.com/FlowLabsWorks/NetherNetProxy/tree/2dd77a2c34402c264b5da4b495ce7adc0a32b390) with the integration in [`helper/`](../helper/). The pinned Go build supports HTTPS and the 26.70 Transfer path. BedrockLan offered versioned layouts, but the WebRTC build uses SIPSorcery under [additional redistribution and use restrictions](https://github.com/DanTheMan827/BedrockLan/blob/aabd56500b8582690cee3e4dde03c212526dcf88/licenses/SIPSorcery.txt). No BedrockLan or SIPSorcery code is bundled.
+The historical Electron release used
+[NetherNetProxy v0.2.1 at `2dd77a2`](https://github.com/FlowLabsWorks/NetherNetProxy/tree/2dd77a2c34402c264b5da4b495ce7adc0a32b390)
+with LANCube integration in Go. The current Rust implementation and its
+attribution are in the root workspace. BedrockLan offered versioned layouts,
+but its WebRTC build uses SIPSorcery under
+[additional redistribution and use restrictions](https://github.com/DanTheMan827/BedrockLan/blob/aabd56500b8582690cee3e4dde03c212526dcf88/licenses/SIPSorcery.txt);
+no BedrockLan or SIPSorcery code is bundled.
 
 Windows x64 smoke tests confirmed that the helper announced the configured upstream server (upstream **26.70**, protocol **2259**) after fetching HTTPS metadata and replied to a synthetic IPv4 broadcast on the selected adapter. A packaged build also passed dual-listener startup against a test upstream, RakNet broadcast replies on both configured ports, adapter changes, server switching, legacy toggle and persistence, recovery from an occupied port and an unexpected helper exit, active-server deletion, and quit.
 
@@ -48,9 +66,21 @@ The Windows x64 portable executable also passed the startup, switching, settings
 
 | Device | Minecraft version tested | LAN listing | Arrival on the upstream server |
 | --- | --- | --- | --- |
-| iPhone | Protocol 2259 | Verified via the `MCPrism: <server name>` entry | Verified with the Windows x64 portable build |
+| iPhone | Protocol 2259 | Verified via the `LANCube: <server name>` entry | Verified with the Windows x64 portable build |
 | Android | — | Pending device test | Pending device test |
 | PS5 | — | Pending device test | Pending device test |
+
+The Rust/Tauri candidate runs alongside this implementation. The maintainer
+verified a headless Rust NetherNet join on iPhone. The real-device RakNet
+check was waived because an older compatible client was unavailable. See the
+[Rust rewrite verification record](rust-rewrite-handoff.md#verification-record).
+
+Windows x64 loopback tests for the Rust candidate verified NetherNet discovery
+through a failed metadata refresh, withdrawal during a sustained failure, and
+advertisement recovery. A synthetic WebRTC peer received a Bedrock Transfer.
+RakNet replied after a dropped probe and recovered automatically after an
+occupied UDP `19132` was released. Changing legacy settings and retrying left
+the ready NetherNet listener running. These tests did not use a Minecraft client.
 
 ## References
 

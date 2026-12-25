@@ -3,11 +3,11 @@ title: Network and firewall
 description: Choose the right adapter and allow Minecraft LAN discovery and joins.
 ---
 
-MCPrism announces your active server to players on the local network. The desktop and the players' devices must be able to exchange local broadcasts and reach each other on the local network.
+LANCube announces your active server to players on the local network. The desktop and the players' devices must be able to exchange local broadcasts and reach each other on the local network.
 
 ## Use the same local network
 
-Keep the MCPrism desktop and the players' devices on the same LAN or Wi-Fi network. Guest networks, access point isolation, VLANs, and VPNs can block the broadcast traffic that Minecraft uses to find LAN games.
+Keep the LANCube desktop and the players' devices on the same LAN or Wi-Fi network. Guest networks, access point isolation, VLANs, and VPNs can block the broadcast traffic that Minecraft uses to find LAN games.
 
 If the desktop has several adapters or a VPN, open **Settings → Network adapter** and select the adapter connected to the players' network. Both NetherNet and the legacy RakNet listener use this adapter. You can also leave **All adapters** selected. Changes are saved and applied automatically.
 
@@ -18,9 +18,9 @@ If the desktop has several adapters or a VPN, open **Settings → Network adapte
 NetherNet is always on while a server is active.
 
 - Allow inbound **UDP 7551** from your local network for Minecraft LAN discovery.
-- The bundled `nethernet-proxy` helper also uses additional UDP ports chosen automatically for the brief local WebRTC join session. In your firewall, allow inbound UDP for the bundled helper executable on private/local networks rather than only a single fixed port.
+- LANCube also uses additional UDP ports chosen automatically for the brief local WebRTC join session. Allow inbound UDP for the LANCube executable on private/local networks rather than only a single fixed port.
 
-On iOS, grant Minecraft **Local Network** access in the system settings. On Windows, allow the bundled helper through Windows Firewall for your local network if prompted.
+On iOS, grant Minecraft **Local Network** access in the system settings. On Windows, allow LANCube through Windows Firewall for your local network if prompted.
 
 ### Legacy RakNet
 
@@ -33,7 +33,7 @@ You can change the secondary port range in **Settings**, or turn the legacy list
 
 ## What the player's device needs
 
-MCPrism does not proxy gameplay traffic. After the LAN handoff, the player's device connects directly to the upstream server.
+LANCube does not proxy gameplay traffic. After the LAN handoff, the player's device connects directly to the upstream server.
 
 - The device must be able to reach the upstream server's NetherNet signaling and UDP game endpoints.
 - Some current clients require the upstream signaling endpoint to use publicly trusted HTTPS, and the upstream hostname must be on its certificate.

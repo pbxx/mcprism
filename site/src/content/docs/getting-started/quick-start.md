@@ -5,9 +5,9 @@ description: Save an upstream Bedrock server and announce it in Minecraft LAN Ga
 
 This walkthrough takes you from a fresh install to joining a server from Minecraft on the same network.
 
-## 1. Open MCPrism
+## 1. Open LANCube
 
-Launch MCPrism on the desktop that shares a network with the players. On the **My Servers** page, you'll see an inactive **Active Server** placeholder and an empty saved server list.
+Launch LANCube on the desktop that shares a network with the players. On the **My Servers** page, you'll see an inactive **Active Server** placeholder and an empty saved server list.
 
 ## 2. Add the upstream server
 
@@ -17,7 +17,7 @@ In the **Enter server address here** field, enter the server address as `hostnam
 bedrock.example.com:19132
 ```
 
-If you leave out the port, MCPrism uses `19132`. Click **Add Server**. MCPrism validates the address and port, saves the server, and tries to look up its name and player count when it's reachable.
+If you leave out the port, LANCube uses `19132`. Click **Add Server**. LANCube validates the address and port, saves the server, and tries to look up its name and player count when it's reachable.
 
 ## 3. Activate the server
 
@@ -28,7 +28,7 @@ The status bar shows the state of both listeners:
 - **NetherNet** — always used while a server is active. This is the current Bedrock LAN discovery path.
 - **RakNet** — shown as `active`, `off`, or `inactive` depending on the legacy listener setting and whether it started.
 
-MCPrism remembers your saved servers, settings, and active server across restarts.
+LANCube remembers your saved servers, settings, and active server across restarts.
 
 ## 4. Join from Minecraft
 
@@ -36,7 +36,7 @@ On a player's device connected to the same local network:
 
 1. Open Minecraft Bedrock Edition and sign in with a Microsoft account that can join the upstream server.
 2. Go to **Play → LAN Games**.
-3. Select the entry named **MCPrism: \<server name\>**.
+3. Select the entry named **LANCube: \<server name\>**.
 4. Accept the transfer or join prompt if Minecraft shows one.
 
 Your device then connects directly to the upstream server. If you don't see the entry, or the join fails, check [Network and firewall](../network-and-firewall/) and [Troubleshooting](../troubleshooting/).
@@ -45,7 +45,7 @@ Your device then connects directly to the upstream server. If you don't see the 
 
 - To stop advertising a server, click the power button on the **Active Server** card.
 - To switch servers, activate another saved server or add a new one. Only one server is active at a time.
-- Deactivating the server, deleting the active server, or quitting MCPrism removes the LAN listing and releases the listener ports.
+- Deactivating the server, deleting the active server, or quitting LANCube removes the LAN listing and releases the listener ports.
 
 ## Tune the listeners
 

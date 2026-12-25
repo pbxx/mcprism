@@ -1,16 +1,25 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
+  publicDir: '../assets/public',
   site: 'https://pbxx.github.io',
-  base: '/mcprism',
+  base: '/lancube',
+  vite: {
+    server: {
+      fs: {
+        allow: [fileURLToPath(new URL('../', import.meta.url))],
+      },
+    },
+  },
   integrations: [
     starlight({
-      title: 'MCPrism',
+      title: 'LANCube',
       description:
         'Turn public Minecraft Bedrock servers into LAN games on your network, with no DNS changes required.',
       logo: {
-        src: './src/assets/mcprism-only.png',
+        src: '../assets/images/lancube-only.svg',
         alt: '',
         replacesTitle: true,
       },
@@ -24,17 +33,17 @@ export default defineConfig({
         {
           icon: 'github',
           label: 'GitHub',
-          href: 'https://github.com/pbxx/mcprism',
+          href: 'https://github.com/pbxx/lancube',
         },
       ],
       editLink: {
-        baseUrl: 'https://github.com/pbxx/mcprism/edit/main/site/',
+        baseUrl: 'https://github.com/pbxx/lancube/edit/main/site/',
       },
       sidebar: [
         {
           label: 'Getting started',
           items: [
-            { label: 'Install MCPrism', slug: 'getting-started/installation' },
+            { label: 'Install LANCube', slug: 'getting-started/installation' },
             { label: 'Add and activate a server', slug: 'getting-started/quick-start' },
             { label: 'Network and firewall', slug: 'getting-started/network-and-firewall' },
             { label: 'Troubleshooting', slug: 'getting-started/troubleshooting' },

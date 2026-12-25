@@ -1,61 +1,66 @@
 ---
-title: MCPrism
+title: LANCube
 description: Turn public Minecraft Bedrock servers into LAN games on your network, with no DNS changes required.
 template: splash
 hero:
   title: Play public Bedrock servers on LAN
-  tagline: Run MCPrism on a desktop on the same network as your players. It announces the active Bedrock server in LAN Games — no IP entry, DNS changes, or player setup.
+  tagline: Run LANCube on a desktop on the same network as your players. It announces the active Bedrock server in LAN Games — no IP entry, DNS changes, or player setup.
   image:
-    file: ../../assets/mcprism-only.png
-    alt: MCPrism logo
+    file: ../../../../assets/images/lancube-only.svg
+    alt: LANCube logo
   actions:
-    - text: Install MCPrism
-      link: /mcprism/getting-started/installation/
+    - text: Install LANCube
+      link: /lancube/getting-started/installation/
       icon: right-arrow
     - text: Download latest release
-      link: https://github.com/pbxx/mcprism/releases/latest
+      link: https://github.com/pbxx/lancube/releases/latest
       variant: secondary
       icon: download
 ---
 
 import { CardGrid, LinkCard } from '@astrojs/starlight/components';
-import onxbox from '../../assets/onxbox.gif';
-import screenshot from '../../assets/screenshot-dual.png';
+import mainScreenshot from '../../../../assets/images/docs/lancube-main.png';
+import settingsScreenshot from '../../../../assets/images/docs/lancube-settings.png';
+import onxbox from '../../../../assets/images/onxbox.gif';
 
 <CardGrid>
   <LinkCard
-    title="Install MCPrism"
+    title="Install LANCube"
     description="Download the package for Windows, macOS, or Linux and launch the app."
-    href="/mcprism/getting-started/installation/"
+    href="/lancube/getting-started/installation/"
   />
   <LinkCard
     title="Add and activate a server"
     description="Save an upstream server address and start advertising it on your LAN."
-    href="/mcprism/getting-started/quick-start/"
+    href="/lancube/getting-started/quick-start/"
   />
   <LinkCard
     title="Network and firewall"
     description="Pick the right adapter and allow LAN discovery and joins."
-    href="/mcprism/getting-started/network-and-firewall/"
+    href="/lancube/getting-started/network-and-firewall/"
   />
   <LinkCard
     title="Troubleshooting"
     description="Diagnose discovery and join issues with the listener log."
-    href="/mcprism/getting-started/troubleshooting/"
+    href="/lancube/getting-started/troubleshooting/"
   />
 </CardGrid>
 
 ## Your server, in LAN Games
 
-MCPrism runs on a desktop alongside the players. Add the upstream server, activate it, and it appears in Minecraft's LAN Games list. Players connect directly to the upstream server, so Microsoft authentication and allow-lists work as usual.
+LANCube, formerly MCPrism, runs on a desktop alongside the players. Add the upstream server, activate it, and it appears in Minecraft's LAN Games list. Players connect directly to the upstream server, so Microsoft authentication and allow-lists work as usual.
 
 <div class="showcase">
-  <img src={screenshot.src} alt="MCPrism showing an active server and a saved server list" />
-  <img src={onxbox.src} alt="Playing on a console connected to a server through MCPrism" />
+  <img src={mainScreenshot.src} alt="LANCube main window showing the active server and saved servers" />
+  <img src={settingsScreenshot.src} alt="LANCube settings window showing network and listener options" />
 </div>
 
 ## How it works
 
 - **NetherNet discovery** — current Bedrock clients find the active server on UDP port 7551. Selecting the LAN listing transfers the player to the real upstream hostname and port.
 - **Legacy RakNet support** — keep the legacy listener enabled for older clients and compatible RakNet upstreams. It runs alongside NetherNet on the same network adapter.
-- **No player setup** — players don't install MCPrism, change DNS, or enter an IP address. MCPrism only runs on the desktop.
+- **No player setup** — players don't install LANCube, change DNS, or enter an IP address. LANCube only runs on the desktop.
+
+<div class="showcase showcase--console">
+  <img src={onxbox.src} alt="Playing on a console connected to a server through LANCube" loading="lazy" />
+</div>

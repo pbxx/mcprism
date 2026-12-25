@@ -5,16 +5,16 @@ import { useDesktopStore } from '../stores/desktop'
 const { platform } = storeToRefs(useDesktopStore())
 
 function closeWindow() {
-    window.mcprism?.send({ command: 'closeWindow' })
+    window.lancube?.send({ command: 'closeWindow' })
 }
 
 function minimizeWindow() {
-    window.mcprism?.send({ command: 'minimizeWindow' })
+    window.lancube?.send({ command: 'minimizeWindow' })
 }
 </script>
 
 <template>
-    <div class="windowButtons">
+    <div class="windowButtons" data-tauri-drag-region>
         <button v-if="platform != 'darwin'" @click="closeWindow()"><i class="bi bi-x-lg close"></i></button>
         <button v-if="platform != 'darwin'" @click="minimizeWindow()" class="minButton"><i class="bi bi-dash-lg minimize"></i></button>
     </div>

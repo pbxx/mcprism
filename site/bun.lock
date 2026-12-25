@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "mcprism-docs",
+      "name": "lancube-docs",
       "dependencies": {
         "@astrojs/starlight": "^0.43.4",
         "astro": "^7.5.3",

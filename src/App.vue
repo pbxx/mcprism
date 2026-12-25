@@ -7,16 +7,33 @@ import { useDesktopStore } from './stores/desktop'
 
 const desktop = useDesktopStore()
 let unsubscribe: (() => void) | undefined
+let unmounted = false
 
-onMounted(() => {
-  unsubscribe = window.mcprism?.subscribe((message) => {
-    if (message.command === 'updateState') desktop.state = message.state
-    else desktop.error = message.error
-  })
-  window.mcprism?.send({ command: 'requestStateUpdate' })
+onMounted(async () => {
+  const api = window.lancube
+  if (!api) return
+
+  try {
+    const cleanup = await api.subscribe((message) => {
+      if (unmounted) return
+      if (message.command === 'updateState') desktop.state = message.state
+      else desktop.error = message.error
+    })
+    if (unmounted) {
+      cleanup()
+      return
+    }
+    unsubscribe = cleanup
+    api.send({ command: 'requestStateUpdate' })
+  } catch (error) {
+    if (!unmounted) desktop.error = String(error)
+  }
 })
 
-onUnmounted(() => unsubscribe?.())
+onUnmounted(() => {
+  unmounted = true
+  unsubscribe?.()
+})
 </script>
 <template>
   <mcHeader />

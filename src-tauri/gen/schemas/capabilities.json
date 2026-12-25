@@ -1,0 +1,1 @@
+{"main":{"identifier":"main","description":"LANCube desktop state and controls for the local main window","local":true,"windows":["main"],"permissions":["allow-desktop-command","allow-get-server-info","core:event:allow-listen","core:event:allow-unlisten","core:window:allow-start-dragging"]}}

@@ -2,15 +2,15 @@
 import { storeToRefs } from 'pinia'
 import { useDesktopStore } from '../../stores/desktop'
 
-const { listeners, legacyRakNet } = storeToRefs(useDesktopStore())
+const { listeners, legacyRakNet, listenerErrors } = storeToRefs(useDesktopStore())
 </script>
 
 <template>
     <div class="prs-container">
         <span>NetherNet</span>
-        <span class="prs-statusDisplay" :class="{ active: listeners.netherNet }">{{ listeners.netherNet ? 'active' : 'inactive' }}</span>
+        <span class="prs-statusDisplay" :class="{ active: listeners.netherNet }">{{ listeners.netherNet ? 'active' : listenerErrors?.netherNet ? 'retrying' : 'inactive' }}</span>
         <span>RakNet</span>
-        <span class="prs-statusDisplay" :class="{ active: listeners.rakNet }">{{ listeners.rakNet ? 'active' : legacyRakNet ? 'inactive' : 'off' }}</span>
+        <span class="prs-statusDisplay" :class="{ active: listeners.rakNet }">{{ listeners.rakNet ? 'active' : listenerErrors?.rakNet ? 'retrying' : legacyRakNet ? 'inactive' : 'off' }}</span>
     </div>
 </template>
 

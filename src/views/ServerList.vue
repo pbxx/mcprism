@@ -6,7 +6,7 @@ import serverObject from '../components/serverlist/serverObject.vue'
 import serverDivider from '../components/serverlist/serverlist-divider.vue'
 import { useDesktopStore } from '../stores/desktop'
 
-const { serverList, activeServer, activeServerIndex, error: displayError } = storeToRefs(useDesktopStore())
+const { serverList, activeServer, activeServerIndex, listenerErrors, error: displayError } = storeToRefs(useDesktopStore())
 const serverAddress = ref('')
 
 function addServer() {
@@ -15,7 +15,7 @@ function addServer() {
         return
     }
     displayError.value = ''
-    window.mcprism?.send({ command: 'addServer', address: serverAddress.value, name: "Donnie's Minecraft Server" })
+    window.lancube?.send({ command: 'addServer', address: serverAddress.value, name: 'Server' })
     serverAddress.value = ''
 }
 </script>
@@ -34,6 +34,10 @@ function addServer() {
             <div v-if="displayError" class="errortext">
                 <button type="button" class="btn-close float-end" aria-label="Dismiss error" @click="displayError = ''"></button>
                 <p role="alert">{{displayError}}</p>
+            </div>
+            <div v-if="listenerErrors?.netherNet || listenerErrors?.rakNet" class="errortext" role="status">
+                <p v-if="listenerErrors.netherNet">NetherNet: {{ listenerErrors.netherNet }}</p>
+                <p v-if="listenerErrors.rakNet">RakNet: {{ listenerErrors.rakNet }}</p>
             </div>
             <serverDivider v-if="serverList.length > 0" text="Active Server"/>
             <div class="activeServerList">
