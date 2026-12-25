@@ -10,7 +10,7 @@ let unsubscribe: (() => void) | undefined
 let unmounted = false
 
 onMounted(async () => {
-  const api = window.mcprism
+  const api = window.lancube
   if (!api) return
 
   try {

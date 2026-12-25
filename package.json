@@ -1,6 +1,6 @@
 {
-  "name": "mcprism",
-  "productName": "MCPrism",
+  "name": "lancube",
+  "productName": "LANCube",
   "version": "0.2.0",
   "private": true,
   "type": "module",
@@ -9,8 +9,7 @@
   "license": "ISC",
   "packageManager": "bun@1.5.0",
   "engines": {
-    "bun": ">=1.5.0",
-    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+    "bun": ">=1.5.0"
   },
   "scripts": {
     "dev": "vite",
@@ -21,6 +20,7 @@
     "test:unit": "vitest run --environment jsdom",
     "tauri": "tauri",
     "tauri:build": "tauri build --no-bundle -- --locked",
+    "icons:generate": "bun scripts/generate-icons.mjs",
     "dev:tauri-ui": "vite --mode tauri",
     "build:tauri-ui": "vite build --mode tauri",
     "start": "tauri dev"

@@ -13,7 +13,7 @@ when the upstream answers a RakNet probe. Otherwise, when the bridge supports
 the target, maintain two sessions for the lifetime of the connection:
 
 ```text
-legacy Bedrock client ── RakNet ── MCPrism ── NetherNet ── upstream
+legacy Bedrock client ── RakNet ── LANCube ── NetherNet ── upstream
 ```
 
 The bridge is part of the legacy listener. Modern clients continue to use the
@@ -24,10 +24,10 @@ secondary port range still apply only to RakNet.
 
 | Code | What it does today | Reuse for the bridge |
 | --- | --- | --- |
-| [`raknet.rs`](../crates/mcprism-core/src/raknet.rs) | `start_in_range` requires a valid Bedrock pong before binding UDP `19132` and the secondary port. `forward_listener` relays raw datagrams. | Reuse the probe, port selection, and pong format. Use a RakNet stack to accept connected sessions in bridge mode. |
-| [`lan.rs`](../crates/mcprism-core/src/lan.rs) and [`supervisor.rs`](../crates/mcprism-core/src/supervisor.rs) | Own adapter-scoped bindings, listener readiness, retry, and cancellation. | Keep the existing supervisor and adapter behavior; put relay/bridge selection under `run_raknet`. |
-| [`metadata.rs`](../crates/mcprism-core/src/metadata.rs) | Probes `/v1/join` using HTTPS first and bounded HTTP fallback. | Use validated metadata for the Bedrock protocol check and the bridge's local pong. A metadata response does not establish a join. |
-| [`nethernet/media.rs`](../crates/mcprism-core/src/nethernet/media.rs) and [`bedrock.rs`](../crates/mcprism-core/src/bedrock.rs) | Answer a local WebRTC offer and run the Bedrock join subset needed to send Transfer. | Reuse framing helpers where compatible. The existing protocol `2259` join templates do not provide a general gameplay session or a NetherNet client. |
+| [`raknet.rs`](../crates/lancube-core/src/raknet.rs) | `start_in_range` requires a valid Bedrock pong before binding UDP `19132` and the secondary port. `forward_listener` relays raw datagrams. | Reuse the probe, port selection, and pong format. Use a RakNet stack to accept connected sessions in bridge mode. |
+| [`lan.rs`](../crates/lancube-core/src/lan.rs) and [`supervisor.rs`](../crates/lancube-core/src/supervisor.rs) | Own adapter-scoped bindings, listener readiness, retry, and cancellation. | Keep the existing supervisor and adapter behavior; put relay/bridge selection under `run_raknet`. |
+| [`metadata.rs`](../crates/lancube-core/src/metadata.rs) | Probes `/v1/join` using HTTPS first and bounded HTTP fallback. | Use validated metadata for the Bedrock protocol check and the bridge's local pong. A metadata response does not establish a join. |
+| [`nethernet/media.rs`](../crates/lancube-core/src/nethernet/media.rs) and [`bedrock.rs`](../crates/lancube-core/src/bedrock.rs) | Answer a local WebRTC offer and run the Bedrock join subset needed to send Transfer. | Reuse framing helpers where compatible. The existing protocol `2259` join templates do not provide a general gameplay session or a NetherNet client. |
 
 ## First compatibility target
 

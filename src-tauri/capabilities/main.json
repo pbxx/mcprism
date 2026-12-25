@@ -1,6 +1,6 @@
 {
   "identifier": "main",
-  "description": "MCPrism desktop state and controls for the local main window",
+  "description": "LANCube desktop state and controls for the local main window",
   "windows": ["main"],
   "permissions": [
     "allow-desktop-command",

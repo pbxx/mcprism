@@ -6,12 +6,12 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 use anyhow::{Context, Result};
 use desktop::{Command, Desktop, Snapshot};
-use mcprism_core::{ServerInfo, query_status};
+use lancube_core::{ServerInfo, query_status};
 use tauri::{Emitter, Manager, RunEvent, State, WebviewWindow};
 use tokio::sync::Mutex;
 
 const MAIN: &str = "main";
-const SNAPSHOT_EVENT: &str = "mcprism-snapshot";
+const SNAPSHOT_EVENT: &str = "lancube-snapshot";
 const RUNNING: u8 = 0;
 const QUITTING: u8 = 1;
 const STOPPED: u8 = 2;
@@ -40,9 +40,9 @@ async fn desktop_command(
         command => {
             let mut guard = state.desktop()?.lock().await;
             if state.quit.load(Ordering::Acquire) != RUNNING {
-                return Err("MCPrism is quitting".to_owned());
+                return Err("LANCube is quitting".to_owned());
             }
-            let desktop = guard.as_mut().ok_or("MCPrism is quitting")?;
+            let desktop = guard.as_mut().ok_or("LANCube is quitting")?;
             let result = desktop.apply(command, list_revision).await;
             let snapshot = desktop.snapshot();
             match result {
@@ -63,7 +63,7 @@ async fn get_server_info(
 ) -> Result<ServerInfo, String> {
     let (probe, target) = {
         let guard = state.desktop()?.lock().await;
-        let desktop = guard.as_ref().ok_or("MCPrism is quitting")?;
+        let desktop = guard.as_ref().ok_or("LANCube is quitting")?;
         let Some(query) = desktop.status_query(&address) else {
             return Ok(ServerInfo {
                 online: false,
@@ -84,8 +84,10 @@ fn emit_snapshot(window: &WebviewWindow, snapshot: Snapshot) {
 
 fn init_desktop(app: &tauri::AppHandle) -> Result<Desktop> {
     let data = app.path().app_data_dir()?;
-    let import = std::env::var_os("MCPRISM_IMPORT_PROFILE").map(std::path::PathBuf::from);
-    let store = mcprism_core::profile::Store::open(data.join("profile.json"), import.as_deref())?;
+    let import = std::env::var_os("LANCUBE_IMPORT_PROFILE")
+        .or_else(|| std::env::var_os("MCPRISM_IMPORT_PROFILE"))
+        .map(std::path::PathBuf::from);
+    let store = lancube_core::profile::Store::open(data.join("profile.json"), import.as_deref())?;
     let log = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -99,8 +101,8 @@ fn init_desktop(app: &tauri::AppHandle) -> Result<Desktop> {
                 .with_writer(std::sync::Mutex::new(log))
                 .with_filter(
                     Targets::new()
-                        .with_target("mcprism_core", tracing::Level::DEBUG)
-                        .with_target("mcprism", tracing::Level::INFO),
+                        .with_target("lancube_core", tracing::Level::DEBUG)
+                        .with_target("lancube", tracing::Level::INFO),
                 ),
         )
         .init();

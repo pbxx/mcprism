@@ -16,12 +16,12 @@ const { listeners, legacyRakNet, error } = storeToRefs(useDesktopStore())
 
 watch(() => props.server?.address, async (address, _previous, onCleanup) => {
     info.value = undefined
-    if (!address || !window.mcprism) return
+    if (!address || !window.lancube) return
 
     let current = true
     onCleanup(() => { current = false })
     try {
-        const result = await window.mcprism.getServerInfo(address)
+        const result = await window.lancube.getServerInfo(address)
         if (current) info.value = result
     } catch {
         if (current) info.value = { online: false, serverMotd: '', players: '' }
@@ -30,22 +30,22 @@ watch(() => props.server?.address, async (address, _previous, onCleanup) => {
 
 function deactivateProxy() {
     error.value = ''
-    window.mcprism?.send({ command: 'deactivateProxy' })
+    window.lancube?.send({ command: 'deactivateProxy' })
 }
 
 function activateProxy() {
     error.value = ''
-    window.mcprism?.send({ command: 'activateProxy', index: props.index })
+    window.lancube?.send({ command: 'activateProxy', index: props.index })
 }
 
 function retryListeners() {
     error.value = ''
-    window.mcprism?.send({ command: 'retryListeners' })
+    window.lancube?.send({ command: 'retryListeners' })
 }
 
 function deleteServer() {
     error.value = ''
-    window.mcprism?.send({ command: 'deleteServer', index: props.index })
+    window.lancube?.send({ command: 'deleteServer', index: props.index })
 }
 
 function serverSettings() {

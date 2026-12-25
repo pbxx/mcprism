@@ -477,7 +477,7 @@ mod tests {
     fn temp_dir(name: &str) -> PathBuf {
         let count = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
         let dir = std::env::temp_dir().join(format!(
-            "mcprism-profile-test-{}-{count}-{name}",
+            "lancube-profile-test-{}-{count}-{name}",
             std::process::id()
         ));
         let _ = fs::remove_dir_all(&dir);

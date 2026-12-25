@@ -396,7 +396,7 @@ fn bind_secondary(port: u16, adapter: Option<&Adapter>) -> std::io::Result<UdpSo
     }
     Err(std::io::Error::new(
         std::io::ErrorKind::AddrInUse,
-        "OS assigned a reserved MCPrism port",
+        "OS assigned a reserved LANCube port",
     ))
 }
 

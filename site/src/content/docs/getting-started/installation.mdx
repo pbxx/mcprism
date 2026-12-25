@@ -1,24 +1,24 @@
 ---
-title: Install MCPrism
-description: Download and launch MCPrism on Windows, macOS, or Linux.
+title: Install LANCube
+description: Download and launch LANCube on Windows, macOS, or Linux.
 ---
 
-MCPrism is a Tauri desktop app with an in-process Rust LAN backend. Players
+LANCube is a Tauri desktop app with an in-process Rust LAN backend. Players
 don't need to install Bun, Rust, or another SDK, and you don't need to host a
 Minecraft server yourself. The Rust cutover is new; platform package and
 device verification is still in progress.
 
 ## Download
 
-Get the latest package from the [MCPrism releases page](https://github.com/pbxx/mcprism/releases/latest). Choose the file for your operating system and CPU architecture.
+Get the latest package from the [LANCube releases page](https://github.com/pbxx/mcprism/releases/latest). Choose the file for your operating system and CPU architecture.
 
 <div class="install-options">
 
 | Platform | Artifact | How to launch |
 | --- | --- | --- |
-| Windows | `MCPrism-<version>-win-x64.exe` or `MCPrism-<version>-win-arm64.exe` | Standalone executable; open it from Downloads. |
-| macOS | `MCPrism-<version>-mac-x64` (Intel) or `MCPrism-<version>-mac-arm64` (Apple silicon) | Run the executable from Terminal. |
-| Linux | `MCPrism-<version>-linux-x64` or `MCPrism-<version>-linux-arm64` | Run the executable from a terminal. |
+| Windows | `LANCube-<version>-win-x64.exe` or `LANCube-<version>-win-arm64.exe` | Standalone executable; open it from Downloads. |
+| macOS | `LANCube-<version>-mac-x64` (Intel) or `LANCube-<version>-mac-arm64` (Apple silicon) | Run the executable from Terminal. |
+| Linux | `LANCube-<version>-linux-x64` or `LANCube-<version>-linux-arm64` | Run the executable from a terminal. |
 
 </div>
 
@@ -40,8 +40,8 @@ Mark the downloaded executable as executable if needed, then run it from a
 terminal. Native desktop runtime checks are still pending.
 
 ```sh
-chmod +x MCPrism-<version>-linux-<arch>
-./MCPrism-<version>-linux-<arch>
+chmod +x LANCube-<version>-linux-<arch>
+./LANCube-<version>-linux-<arch>
 ```
 
 
@@ -53,7 +53,7 @@ Make sure you have:
 - The upstream Bedrock server's hostname or IPv4 address, and its port if it isn't `19132`.
 - A current Minecraft Bedrock client on the player's device for NetherNet joins. Older clients may be able to use the legacy RakNet listener if the upstream supports it.
 
-Players' devices need direct access to the upstream server's NetherNet signaling and UDP game endpoints. MCPrism handles LAN discovery and the join handoff; the upstream still handles Microsoft authentication and allow-lists.
+Players' devices need direct access to the upstream server's NetherNet signaling and UDP game endpoints. LANCube handles LAN discovery and the join handoff; the upstream still handles Microsoft authentication and allow-lists.
 
 ## Next step
 

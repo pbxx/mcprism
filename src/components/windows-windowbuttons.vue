@@ -5,11 +5,11 @@ import { useDesktopStore } from '../stores/desktop'
 const { platform } = storeToRefs(useDesktopStore())
 
 function closeWindow() {
-    window.mcprism?.send({ command: 'closeWindow' })
+    window.lancube?.send({ command: 'closeWindow' })
 }
 
 function minimizeWindow() {
-    window.mcprism?.send({ command: 'minimizeWindow' })
+    window.lancube?.send({ command: 'minimizeWindow' })
 }
 </script>
 

@@ -1,6 +1,6 @@
 // Bedrock join-to-Transfer packet subset, ported from NetherNetProxy
 // cmd/nethernet-proxy/bedrock.go at revision 2dd77a2c34402c264b5da4b495ce7adc0a32b390
-// and the local MCPrism helper patch.
+// and the local LANCube helper patch.
 //
 // NetherNetProxy is Copyright (c) 2026 FlowLabsWorks and licensed under the MIT License.
 // A copy of that license is kept in src/bedrock/NOTICE-NetherNetProxy.txt.

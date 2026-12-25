@@ -2030,6 +2030,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "lancube"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "lancube-core",
+ "serde",
+ "tauri",
+ "tauri-build",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "lancube-core"
+version = "0.1.0"
+dependencies = [
+ "aes 0.8.4",
+ "anyhow",
+ "bytes",
+ "flate2",
+ "hmac 0.12.1",
+ "nethernet",
+ "network-interface",
+ "rand 0.9.5",
+ "reqwest 0.12.28",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "socket2",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
 name = "lazy_static"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2131,43 +2168,6 @@ dependencies = [
  "log",
  "tendril",
  "web_atoms",
-]
-
-[[package]]
-name = "mcprism"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "mcprism-core",
- "serde",
- "tauri",
- "tauri-build",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
-name = "mcprism-core"
-version = "0.1.0"
-dependencies = [
- "aes 0.8.4",
- "anyhow",
- "bytes",
- "flate2",
- "hmac 0.12.1",
- "nethernet",
- "network-interface",
- "rand 0.9.5",
- "reqwest 0.12.28",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "socket2",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "windows-sys 0.61.2",
 ]
 
 [[package]]

@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, bail};
-use mcprism_core::{
+use lancube_core::{
     Target, lan,
     metadata::Probe,
     nethernet, profile, query_status, raknet,
@@ -20,7 +20,7 @@ async fn main() -> Result<()> {
         )
         .with(
             tracing_subscriber::filter::Targets::new()
-                .with_target("mcprism_core", tracing::Level::DEBUG)
+                .with_target("lancube_core", tracing::Level::DEBUG)
                 .with_target("lan", tracing::Level::INFO),
         )
         .init();

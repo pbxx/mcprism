@@ -9,7 +9,7 @@ import serverDivider from '../components/serverlist/serverlist-divider.vue'
 const { interfaceList, localPortRange, legacyRakNet, listenerErrors, error } = storeToRefs(useDesktopStore())
 const lowPort = ref<number | string>(localPortRange.value[0])
 const highPort = ref<number | string>(localPortRange.value[1])
-const listenerProgram = 'MCPrism'
+const listenerProgram = 'LANCube'
 
 watch(localPortRange, ([low, high]) => {
     lowPort.value = low
@@ -19,7 +19,7 @@ watch(localPortRange, ([low, high]) => {
 function selectInterface(event: Event) {
     if (!(event.target instanceof HTMLSelectElement)) return
     error.value = ''
-    window.mcprism?.send({ command: 'selectInterface', index: event.target.selectedIndex })
+    window.lancube?.send({ command: 'selectInterface', index: event.target.selectedIndex })
 }
 
 function selectPortRange() {
@@ -29,13 +29,13 @@ function selectPortRange() {
         return
     }
     error.value = ''
-    window.mcprism?.send({ command: 'selectPortRange', newLocalPortRange })
+    window.lancube?.send({ command: 'selectPortRange', newLocalPortRange })
 }
 
 function setLegacyRakNet(event: Event) {
     if (!(event.target instanceof HTMLInputElement)) return
     error.value = ''
-    window.mcprism?.send({ command: 'setLegacyRakNet', enabled: event.target.checked })
+    window.lancube?.send({ command: 'setLegacyRakNet', enabled: event.target.checked })
 }
 </script>
 

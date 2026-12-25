@@ -15,7 +15,7 @@ function addServer() {
         return
     }
     displayError.value = ''
-    window.mcprism?.send({ command: 'addServer', address: serverAddress.value, name: "Donnie's Minecraft Server" })
+    window.lancube?.send({ command: 'addServer', address: serverAddress.value, name: "Donnie's Minecraft Server" })
     serverAddress.value = ''
 }
 </script>

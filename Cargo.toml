@@ -1,4 +1,4 @@
 [workspace]
-members = ["crates/mcprism-core", "src-tauri"]
-default-members = ["crates/mcprism-core"]
+members = ["crates/lancube-core", "src-tauri"]
+default-members = ["crates/lancube-core"]
 resolver = "3"

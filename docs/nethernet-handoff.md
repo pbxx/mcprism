@@ -1,4 +1,6 @@
-# MCPrism NetherNet implementation handoff
+# LANCube NetherNet implementation handoff
+
+> Historical implementation notes from when the app was named MCPrism.
 
 **Assessment date:** December 25, 2026
 
@@ -6,11 +8,11 @@
 Rust/Tauri cutover. The Electron and Go implementation described below has
 been removed; see [the current Rust verification record](rust-rewrite-handoff.md).
 
-**Goal:** Make MCPrism’s active server appear in Minecraft Bedrock’s LAN Games list and be joinable from current iOS, Android, and PS5 clients. MCPrism still runs on the desktop.
+**Goal:** Make LANCube’s active server appear in Minecraft Bedrock’s LAN Games list and be joinable from current iOS, Android, and PS5 clients. LANCube still runs on the desktop.
 
 ## Diagnosis
 
-At the time of this investigation, MCPrism forwarded IPv4 UDP traffic with its
+At the time of this investigation, LANCube forwarded IPv4 UDP traffic with its
 Electron implementation. It bound UDP `19132` and a second port from the
 configured range (`49000–65535` by default). Neither listener implemented
 NetherNet discovery or joins. [Mojang made NetherNet the dedicated-server
@@ -18,7 +20,7 @@ default in 26.50](https://learn.microsoft.com/en-us/minecraft/creator/documents/
 and the [26.60 client transition](https://github.com/DanTheMan827/BedrockLan#why-there-are-two-paths)
 moved LAN discovery to UDP `7551`.
 
-On the test PC, MCPrism was listening at `10.88.0.54` on UDP `19132` and `59441`. Windows Firewall was disabled on the active Domain profile. The configured upstream, `bedrock.example.com:19132` (placeholder), returned HTTP 200 over both HTTP and HTTPS for `GET /v1/join`. The HTTPS response contained NetherNet server metadata, including protocol, version, player counts, and transport details. This confirms signaling reachability **from the PC**. The iPhone did not list the server through the current proxy; no iOS, Android, or PS5 NetherNet join has been verified.
+On the test PC, LANCube was listening at `10.88.0.54` on UDP `19132` and `59441`. Windows Firewall was disabled on the active Domain profile. The configured upstream, `bedrock.example.com:19132` (placeholder), returned HTTP 200 over both HTTP and HTTPS for `GET /v1/join`. The HTTPS response contained NetherNet server metadata, including protocol, version, player counts, and transport details. This confirms signaling reachability **from the PC**. The iPhone did not list the server through the current proxy; no iOS, Android, or PS5 NetherNet join has been verified.
 
 ## Recommended approach
 
@@ -52,7 +54,7 @@ Use a desktop NetherNet helper for discovery and the initial join. When a client
 
 The historical Electron release used
 [NetherNetProxy v0.2.1 at `2dd77a2`](https://github.com/FlowLabsWorks/NetherNetProxy/tree/2dd77a2c34402c264b5da4b495ce7adc0a32b390)
-with MCPrism integration in Go. The current Rust implementation and its
+with LANCube integration in Go. The current Rust implementation and its
 attribution are in the root workspace. BedrockLan offered versioned layouts,
 but its WebRTC build uses SIPSorcery under
 [additional redistribution and use restrictions](https://github.com/DanTheMan827/BedrockLan/blob/aabd56500b8582690cee3e4dde03c212526dcf88/licenses/SIPSorcery.txt);
@@ -64,7 +66,7 @@ The Windows x64 portable executable also passed the startup, switching, settings
 
 | Device | Minecraft version tested | LAN listing | Arrival on the upstream server |
 | --- | --- | --- | --- |
-| iPhone | Protocol 2259 | Verified via the `MCPrism: <server name>` entry | Verified with the Windows x64 portable build |
+| iPhone | Protocol 2259 | Verified via the `LANCube: <server name>` entry | Verified with the Windows x64 portable build |
 | Android | — | Pending device test | Pending device test |
 | PS5 | — | Pending device test | Pending device test |
 

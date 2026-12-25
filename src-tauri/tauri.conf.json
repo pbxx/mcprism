@@ -1,19 +1,19 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "MCPrism",
+  "productName": "LANCube",
   "version": "../package.json",
   "identifier": "io.github.pbxx.mcprism",
   "build": {
     "beforeDevCommand": "bun run dev:tauri-ui",
     "devUrl": "http://127.0.0.1:1420",
-    "beforeBuildCommand": "bun run build:tauri-ui",
+    "beforeBuildCommand": "bun run icons:generate && bun run build:tauri-ui",
     "frontendDist": "../tauri-dist"
   },
   "app": {
     "windows": [
       {
         "label": "main",
-        "title": "MCPrism",
+        "title": "LANCube",
         "width": 420,
         "height": 750,
         "resizable": false,
@@ -29,7 +29,7 @@
   "bundle": {
     "active": false,
     "icon": [
-      "../assets/icons/mcprism.ico",
+      "../assets/icons/lancube.ico",
       "../assets/icons/icon.icns",
       "../assets/icons/windows/256.png"
     ]

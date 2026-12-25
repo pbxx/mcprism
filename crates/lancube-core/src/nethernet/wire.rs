@@ -1,6 +1,6 @@
 // NetherNet LAN discovery/signaling wire codec, ported from NetherNetProxy
 // cmd/nethernet-proxy/nethernet.go at revision 2dd77a2c34402c264b5da4b495ce7adc0a32b390
-// and the local MCPrism helper patch (wrapped.go, advertisement_test.go, wrapped_test.go).
+// and the local LANCube helper patch (wrapped.go, advertisement_test.go, wrapped_test.go).
 //
 // NetherNetProxy is Copyright (c) 2026 FlowLabsWorks and licensed under the MIT License.
 // Protocol formats were implemented with the help of df-mc/nethernet-spec and
@@ -369,9 +369,9 @@ pub(crate) fn build_advertisement(
     let players = metadata.players.min(i32::MAX as u64) as i32;
     let max = metadata.max_players.min(i32::MAX as u64) as i32;
     let card = ServerCard::new(
-        "MCPrism",
+        "LANCube",
         metadata.version.as_str(),
-        format!("MCPrism: {}", metadata.name),
+        format!("LANCube: {}", metadata.name),
         nonce,
         protocol,
         players,
@@ -763,9 +763,9 @@ mod tests {
         assert_eq!(request.version, DISCOVERY_VERSION);
 
         let card = ServerCard::new(
-            "MCPrism",
+            "LANCube",
             "1.26.70",
-            "MCPrism: Test World",
+            "LANCube: Test World",
             "00112233445566778899aabbccddeeff",
             2259,
             2,
@@ -835,9 +835,9 @@ mod tests {
         assert_eq!(packet.kind, PacketKind::Response);
         assert_eq!(packet.sender, 77);
         let expected = ServerCard::new(
-            "MCPrism",
+            "LANCube",
             "1.26.70",
-            "MCPrism: Test World",
+            "LANCube: Test World",
             "00112233",
             2259,
             i32::MAX,
@@ -902,10 +902,10 @@ mod tests {
     #[test]
     fn card_codec_rejects_malformed_ads_and_handles_signed_varints() {
         let mut card = ServerCard {
-            name: "MCPrism".to_owned(),
+            name: "LANCube".to_owned(),
             protocol: 2259,
             version: "1.26.70".to_owned(),
-            level: "MCPrism: Test".to_owned(),
+            level: "LANCube: Test".to_owned(),
             players: 1,
             max: 20,
             game_type: -1,

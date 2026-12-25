@@ -7,7 +7,7 @@ import windowButtons from '../components/windows-windowbuttons.vue'
         
         <div class="mch-layer">
             <div class="mch-left">
-                <img src="/images/mcprism-only.svg" />
+                <img src="/images/lancube-only.svg" />
             </div>
             <div class="mch-right">
 

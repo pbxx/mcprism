@@ -11,7 +11,7 @@ interface Snapshot {
 }
 
 export function installTauriDesktopApi() {
-  if (isTauri()) window.mcprism = createTauriDesktopApi()
+  if (isTauri()) window.lancube = createTauriDesktopApi()
 }
 
 function createTauriDesktopApi(): DesktopApi {
@@ -35,7 +35,7 @@ function createTauriDesktopApi(): DesktopApi {
       listeners.add(listener)
       try {
         if (latest) listener({ command: 'updateState', state: latest.state })
-        const unlisten = await getCurrentWebviewWindow().listen<Snapshot>('mcprism-snapshot', ({ payload }) => {
+        const unlisten = await getCurrentWebviewWindow().listen<Snapshot>('lancube-snapshot', ({ payload }) => {
           accept(payload)
         })
         return () => {

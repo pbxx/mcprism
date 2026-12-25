@@ -7,11 +7,11 @@ export default defineConfig({
   base: '/mcprism',
   integrations: [
     starlight({
-      title: 'MCPrism',
+      title: 'LANCube',
       description:
         'Turn public Minecraft Bedrock servers into LAN games on your network, with no DNS changes required.',
       logo: {
-        src: '../assets/images/mcprism-only.png',
+        src: '../assets/images/lancube-only.svg',
         alt: '',
         replacesTitle: true,
       },
@@ -35,7 +35,7 @@ export default defineConfig({
         {
           label: 'Getting started',
           items: [
-            { label: 'Install MCPrism', slug: 'getting-started/installation' },
+            { label: 'Install LANCube', slug: 'getting-started/installation' },
             { label: 'Add and activate a server', slug: 'getting-started/quick-start' },
             { label: 'Network and firewall', slug: 'getting-started/network-and-firewall' },
             { label: 'Troubleshooting', slug: 'getting-started/troubleshooting' },

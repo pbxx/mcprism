@@ -100,9 +100,6 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24'
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
@@ -115,7 +112,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
         run: |
-          version=$(node -p 'require("./package.json").version')
+          version=$(bun -p 'require("./package.json").version')
           if [[ "v$version" != "$RELEASE_TAG" ]]; then
             echo "::error::App version $version does not match $RELEASE_TAG."
             exit 1
@@ -130,12 +127,12 @@ jobs:
         run: |
           rustup target add "$RUST_TARGET"
           bun run tauri build --target "$RUST_TARGET" --no-bundle -- --locked
-          version=$(node -p 'require("./package.json").version')
+          version=$(bun -p 'require("./package.json").version')
           extension=""
           if [[ "$PLATFORM" == win ]]; then extension=".exe"; fi
           mkdir -p release-assets
-          cp "target/$RUST_TARGET/release/mcprism$extension" \
-            "release-assets/MCPrism-$version-$PLATFORM-$ARCH$extension"
+          cp "target/$RUST_TARGET/release/lancube$extension" \
+            "release-assets/LANCube-$version-$PLATFORM-$ARCH$extension"
       - uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.platform }}-${{ matrix.arch }}
@@ -183,8 +180,8 @@ jobs:
               next
             }
             found { print }
-          ' changelog.md > "$RUNNER_TEMP/mcprism-release-notes.md"
-          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/mcprism-release-notes.md"; then
+          ' changelog.md > "$RUNNER_TEMP/lancube-release-notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/lancube-release-notes.md"; then
             echo "::error::No changelog notes found for $RELEASE_TAG."
             exit 1
           fi
@@ -201,4 +198,4 @@ jobs:
           fi
           gh release upload "$RELEASE_TAG" "${packages[@]}" --repo "$GITHUB_REPOSITORY" --clobber
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false \
-            --notes-file "$RUNNER_TEMP/mcprism-release-notes.md"
+            --notes-file "$RUNNER_TEMP/lancube-release-notes.md"

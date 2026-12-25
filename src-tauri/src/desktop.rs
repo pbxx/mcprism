@@ -1,7 +1,7 @@
 use std::net::Ipv4Addr;
 
 use anyhow::{Context, Result, ensure};
-use mcprism_core::{
+use lancube_core::{
     Target,
     lan::{self, Adapter},
     metadata::Probe,

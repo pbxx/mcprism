@@ -2,7 +2,7 @@
   "lockfileVersion": 1,
   "workspaces": {
     "": {
-      "name": "mcprism",
+      "name": "lancube",
       "dependencies": {
         "@tauri-apps/api": "^2.13.0",
       },
