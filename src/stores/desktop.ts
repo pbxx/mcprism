@@ -14,6 +14,7 @@ export const useDesktopStore = defineStore('desktop', () => {
   const platform = computed(() => state.value?.platform)
   const legacyRakNet = computed(() => state.value?.legacyRakNet ?? true)
   const listeners = computed(() => state.value?.listeners ?? { netherNet: false, rakNet: false })
+  const listenerErrors = computed(() => state.value?.listenerErrors)
 
-  return { state, error, serverList, activeServerIndex, activeServer, interfaceList, localPortRange, platform, legacyRakNet, listeners }
+  return { state, error, serverList, activeServerIndex, activeServer, interfaceList, localPortRange, platform, legacyRakNet, listeners, listenerErrors }
 })

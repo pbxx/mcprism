@@ -1,0 +1,4 @@
+[workspace]
+members = ["crates/mcprism-core", "src-tauri"]
+default-members = ["crates/mcprism-core"]
+resolver = "3"

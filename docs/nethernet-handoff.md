@@ -52,6 +52,18 @@ The Windows x64 portable executable also passed the startup, switching, settings
 | Android | — | Pending device test | Pending device test |
 | PS5 | — | Pending device test | Pending device test |
 
+The Rust/Tauri candidate runs alongside this implementation. The maintainer
+verified a headless Rust NetherNet join on iPhone. The real-device RakNet
+check was waived because an older compatible client was unavailable. See the
+[Rust rewrite verification record](rust-rewrite-handoff.md#verification-record).
+
+Windows x64 loopback tests for the Rust candidate verified NetherNet discovery
+through a failed metadata refresh, withdrawal during a sustained failure, and
+advertisement recovery. A synthetic WebRTC peer received a Bedrock Transfer.
+RakNet replied after a dropped probe and recovered automatically after an
+occupied UDP `19132` was released. Changing legacy settings and retrying left
+the ready NetherNet listener running. These tests did not use a Minecraft client.
+
 ## References
 
 - [Mojang: Bedrock 26.60 changelog](https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-60-changelog)

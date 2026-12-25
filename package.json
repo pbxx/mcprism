@@ -24,6 +24,10 @@
     "start": "electron .",
     "build:helper": "node helper/build.mjs",
     "electron:start": "bun run build && bun run build:helper && electron .",
+    "tauri": "cd rust-rewrite && tauri",
+    "tauri:build": "cd rust-rewrite && tauri build --no-bundle -- --locked",
+    "dev:tauri-ui": "vite --mode tauri",
+    "build:tauri-ui": "vite build --mode tauri",
     "pack": "bun run build && electron-builder --dir",
     "dist": "bun run build && electron-builder"
   },
@@ -31,6 +35,8 @@
     "gamedig": "^5.3.3"
   },
   "devDependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/gamedig": "^5.0.3",
     "@types/node": "^24.19.5",
     "@vitejs/plugin-vue": "^6.1.2",

@@ -6,9 +6,10 @@ import { useDesktopStore } from '../stores/desktop'
 import proxyStatusBar from '../components/serverlist/proxyStatus.vue'
 import serverDivider from '../components/serverlist/serverlist-divider.vue'
 
-const { interfaceList, localPortRange, legacyRakNet, error } = storeToRefs(useDesktopStore())
+const { interfaceList, localPortRange, legacyRakNet, listenerErrors, error } = storeToRefs(useDesktopStore())
 const lowPort = ref<number | string>(localPortRange.value[0])
 const highPort = ref<number | string>(localPortRange.value[1])
+const listenerProgram = import.meta.env.MODE === 'tauri' ? 'MCPrism Candidate' : 'nethernet-proxy'
 
 watch(localPortRange, ([low, high]) => {
     lowPort.value = low
@@ -56,15 +57,17 @@ function setLegacyRakNet(event: Event) {
             <serverDivider text="NetherNet"/>
             <p class="settingsNote">
                 NetherNet is always on when a server is active. Allow inbound UDP from your local network
-                for nethernet-proxy: port {{ NETHERNET_PORT }} for discovery and additional
+                for {{ listenerProgram }}: port {{ NETHERNET_PORT }} for discovery and additional
                 UDP ports automatically chosen for WebRTC joins.
             </p>
+            <p v-if="listenerErrors?.netherNet" class="error" role="status">{{ listenerErrors.netherNet }}</p>
             <serverDivider text="Legacy RakNet"/>
             <div class="form-check form-switch">
                 <input id="legacy-raknet" class="form-check-input" type="checkbox" role="switch" :checked="legacyRakNet" @change="setLegacyRakNet">
                 <label class="form-check-label" for="legacy-raknet">Legacy RakNet listener</label>
             </div>
             <p class="settingsNote">RakNet uses UDP 19132 and a secondary port from this range.</p>
+            <p v-if="listenerErrors?.rakNet" class="error" role="status">{{ listenerErrors.rakNet }}</p>
             <div class="settingsObject portRange">
                 <!--<p v-if="activeServerIndex != null && serverList.length">No active servers. Click the activate button on a server to begin. </p>-->
                 <input type="number" class="form-control" aria-label="Lowest RakNet port" v-model="lowPort" min="0" max="65535" @change="selectPortRange">

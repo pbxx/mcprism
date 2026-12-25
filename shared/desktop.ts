@@ -34,6 +34,7 @@ export interface DesktopState {
   localPortRange: PortRange
   legacyRakNet: boolean
   listeners: { netherNet: boolean; rakNet: boolean }
+  listenerErrors?: { netherNet: string | null; rakNet: string | null }
 }
 
 export type DesktopCommand =
@@ -55,6 +56,6 @@ export interface ServerInfo {
 
 export interface DesktopApi {
   send(command: DesktopCommand): void
-  subscribe(listener: (event: DesktopEvent) => void): () => void
+  subscribe(listener: (event: DesktopEvent) => void): (() => void) | Promise<() => void>
   getServerInfo(address: string): Promise<ServerInfo>
 }

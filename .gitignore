@@ -12,6 +12,7 @@ node_modules
 dist
 dist-ssr
 vuedist
+tauri-dist
 electron-dist
 helper-dist
 coverage

@@ -1,10 +1,14 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
-export default defineConfig({
-  base: './',
-  plugins: [vue()],
-  build: {
-    outDir: 'vuedist',
-  },
+export default defineConfig(({ mode }) => {
+  const tauri = mode === 'tauri'
+  return {
+    base: './',
+    plugins: [vue()],
+    server: tauri ? { host: '127.0.0.1', port: 1420, strictPort: true } : undefined,
+    build: {
+      outDir: tauri ? 'rust-rewrite/tauri-dist' : 'vuedist',
+    },
+  }
 })

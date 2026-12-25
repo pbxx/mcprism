@@ -14,7 +14,7 @@ function minimizeWindow() {
 </script>
 
 <template>
-    <div class="windowButtons">
+    <div class="windowButtons" data-tauri-drag-region>
         <button v-if="platform != 'darwin'" @click="closeWindow()"><i class="bi bi-x-lg close"></i></button>
         <button v-if="platform != 'darwin'" @click="minimizeWindow()" class="minButton"><i class="bi bi-dash-lg minimize"></i></button>
     </div>
