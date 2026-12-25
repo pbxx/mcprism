@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import proxyStatusBar from '../components/serverlist/proxyStatus.vue'
 import serverObject from '../components/serverlist/serverObject.vue'
@@ -9,17 +9,12 @@ import { useDesktopStore } from '../stores/desktop'
 const { serverList, activeServer, activeServerIndex, error: displayError } = storeToRefs(useDesktopStore())
 const serverAddress = ref('')
 
-watch(displayError, (error, _previous, onCleanup) => {
-    if (!error) return
-    const timer = setTimeout(() => { displayError.value = '' }, 3500)
-    onCleanup(() => clearTimeout(timer))
-}, { immediate: true })
-
 function addServer() {
     if (!serverAddress.value) {
         displayError.value = 'No server address entered!'
         return
     }
+    displayError.value = ''
     window.mcprism?.send({ command: 'addServer', address: serverAddress.value, name: "Donnie's Minecraft Server" })
     serverAddress.value = ''
 }
@@ -27,16 +22,19 @@ function addServer() {
 
 <template>
     <div class="mcPage">
-        <div class="sl-top" :class="{ errored: displayError }">
+        <div class="sl-top">
             <proxyStatusBar></proxyStatusBar>
             <h1>My Servers</h1>
             <div class="input-group mb-3">
                 <input type="text" v-model="serverAddress" class="form-control" placeholder="Enter server address here" aria-label="Enter server address here" aria-describedby="button-addon1">
                 <button class="btn btn-success addServerButton" type="button" id="button-addon1" @click="addServer"><i class="bi bi-plus"></i>Add Server</button>
             </div>
-            <p v-if="displayError" class="errortext">{{displayError}}</p>
         </div>
-        <div class="sl-bottom" :class="{ errored: displayError }">
+        <div class="sl-bottom">
+            <div v-if="displayError" class="errortext">
+                <button type="button" class="btn-close float-end" aria-label="Dismiss error" @click="displayError = ''"></button>
+                <p role="alert">{{displayError}}</p>
+            </div>
             <serverDivider v-if="serverList.length > 0" text="Active Server"/>
             <div class="activeServerList">
                 <serverObject v-if="serverList.length > 0" :server="activeServer" :index="activeServerIndex" is-active-server-display />
@@ -95,17 +93,6 @@ function addServer() {
         overflow-y: auto;
         padding: 18px 18px 0 18px;
     }
-    .sl-top.errored {
-        height: 158px;
-        
-    }
-    .sl-top.errored > .input-group {
-        margin-bottom: 4px!important;
-        
-    }
-    .sl-bottom.errored {
-        height: calc(100% - 158px);
-    }
 
     .addServerButton > i {
         font-size: 16px;
@@ -129,6 +116,8 @@ function addServer() {
         padding: 0 22px 0 22px;
         color: red;
         font-size: 14px;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
     }
 
     

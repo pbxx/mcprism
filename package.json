@@ -1,7 +1,7 @@
 {
   "name": "mcprism",
   "productName": "MCPrism",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "main": "electron-dist/main.cjs",
@@ -22,13 +22,13 @@
     "test": "bun run test:unit",
     "test:unit": "vitest run --environment jsdom",
     "start": "electron .",
-    "electron:start": "bun run build && electron .",
+    "build:helper": "node helper/build.mjs",
+    "electron:start": "bun run build && bun run build:helper && electron .",
     "pack": "bun run build && electron-builder --dir",
     "dist": "bun run build && electron-builder"
   },
   "dependencies": {
-    "gamedig": "^5.3.3",
-    "udp-proxy": "^1.2.0"
+    "gamedig": "^5.3.3"
   },
   "devDependencies": {
     "@types/gamedig": "^5.0.3",
@@ -50,6 +50,8 @@
   },
   "build": {
     "appId": "mcprism-app",
+    "beforePack": "./helper/build.mjs",
+    "extraResources": [{ "from": "helper-dist/${os}-${arch}", "to": "nethernet" }],
     "files": ["electron-dist/**", "vuedist/**"],
     "mac": {
       "category": "app.category.entertainment"

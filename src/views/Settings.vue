@@ -6,7 +6,7 @@ import { useDesktopStore } from '../stores/desktop'
 import proxyStatusBar from '../components/serverlist/proxyStatus.vue'
 import serverDivider from '../components/serverlist/serverlist-divider.vue'
 
-const { interfaceList, localPortRange, platform, error } = storeToRefs(useDesktopStore())
+const { interfaceList, localPortRange, legacyRakNet, error } = storeToRefs(useDesktopStore())
 const lowPort = ref<number | string>(localPortRange.value[0])
 const highPort = ref<number | string>(localPortRange.value[1])
 
@@ -24,11 +24,17 @@ function selectInterface(event: Event) {
 function selectPortRange() {
     const newLocalPortRange = [lowPort.value, highPort.value]
     if (!isPortRange(newLocalPortRange)) {
-        error.value = 'Enter a valid port range between 0 and 65535 with a port other than 19132.'
+        error.value = 'Enter a range from 0 to 65535 with a port other than 7551 or 19132.'
         return
     }
     error.value = ''
     window.mcprism?.send({ command: 'selectPortRange', newLocalPortRange })
+}
+
+function setLegacyRakNet(event: Event) {
+    if (!(event.target instanceof HTMLInputElement)) return
+    error.value = ''
+    window.mcprism?.send({ command: 'setLegacyRakNet', enabled: event.target.checked })
 }
 </script>
 
@@ -39,25 +45,31 @@ function selectPortRange() {
             <h1>Settings</h1>
         </div>
         <div class="sl-bottom">
-            <serverDivider text="Default Interface"/>
-            <p v-if="platform == 'darwin'" class="settingsNote"><em>Note: Selecting interfaces may not work in macOS... It is recommended to use 0.0.0.0</em></p>
+            <serverDivider text="Network adapter"/>
             <div class="settingsObject">
                 <!--<p v-if="activeServerIndex != null && serverList.length">No active servers. Click the activate button on a server to begin. </p>-->
-                <select v-if="interfaceList.length > 0" class="form-select" size="4" aria-label="Default network interface" @change="selectInterface">
-                    <option v-for="iface in interfaceList" :key="`${iface.ifKey}:${iface.ipv4}`" :selected="iface.selected">{{iface.ipv4}} ({{iface.ifKey}})</option>
+                <select v-if="interfaceList.length > 0" class="form-select" size="4" aria-label="Network adapter for both listeners" @change="selectInterface">
+                    <option v-for="iface in interfaceList" :key="`${iface.ifKey}:${iface.ipv4}`" :selected="iface.selected">{{iface.ifKey === 'default' ? 'All adapters' : `${iface.ipv4} (${iface.ifKey})`}}</option>
                 </select>
                 <p v-else class="error">There was a problem loading your system's network adapters...</p>
             </div>
-            <serverDivider text="Port Range"/>
-            <p class="settingsNote"><em>Bedrock proxy requires access to UDP port 19132, as well as a random selected one from the range below (default 49,000-65,535).</em></p>
+            <serverDivider text="Legacy RakNet"/>
+            <div class="form-check form-switch">
+                <input id="legacy-raknet" class="form-check-input" type="checkbox" role="switch" :checked="legacyRakNet" @change="setLegacyRakNet">
+                <label class="form-check-label" for="legacy-raknet">Legacy RakNet listener</label>
+            </div>
+            <p class="settingsNote">RakNet uses UDP 19132 and a secondary port from this range. NetherNet uses UDP 7551 and separate WebRTC ports.</p>
             <div class="settingsObject portRange">
                 <!--<p v-if="activeServerIndex != null && serverList.length">No active servers. Click the activate button on a server to begin. </p>-->
-                <input type="number" class="form-control" v-model="lowPort" min="0" max="65535" @change="selectPortRange">
+                <input type="number" class="form-control" aria-label="Lowest RakNet port" v-model="lowPort" min="0" max="65535" @change="selectPortRange">
                 <span> - </span>
-                <input type="number" class="form-control" v-model="highPort" min="0" max="65535" @change="selectPortRange">
+                <input type="number" class="form-control" aria-label="Highest RakNet port" v-model="highPort" min="0" max="65535" @change="selectPortRange">
             </div>
             <p class="settingsNote"><em>All changes are applied and saved automatically!</em></p>
-            <p v-if="error" class="error" role="alert">{{ error }}</p>
+            <div v-if="error">
+                <button type="button" class="btn-close float-end" aria-label="Dismiss error" @click="error = ''"></button>
+                <p class="error" role="alert">{{ error }}</p>
+            </div>
         </div>
     </div>
 </template>

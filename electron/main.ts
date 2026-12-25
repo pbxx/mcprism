@@ -3,13 +3,13 @@ import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { app, BrowserWindow, ipcMain } from 'electron'
 import type { IpcMainEvent } from 'electron'
-import { GameDig } from 'gamedig'
 import { BEDROCK_PORT, DEFAULT_PORT_RANGE, isPortRange } from '../shared/desktop'
 import type { DesktopCommand, DesktopEvent, DesktopState, NetworkInterface, ServerInfo } from '../shared/desktop'
-import { MCProxy } from './mcproxy'
+import { LanListener } from './lan-listener'
+import { queryNetherNet, queryRakNet } from './server-status'
 
 const isMac = process.platform === 'darwin'
-const defaultInterface = { ifKey: 'default', ipv4: process.platform === 'win32' ? 'localhost' : '0.0.0.0' }
+const defaultInterface = { ifKey: 'default', ipv4: '0.0.0.0' }
 const stateFile = join(app.getPath('userData'), 'mcPrism-state.json')
 const state: DesktopState = {
   serverList: [],
@@ -18,8 +18,13 @@ const state: DesktopState = {
   selectedInterface: defaultInterface,
   platform: process.platform,
   localPortRange: [...DEFAULT_PORT_RANGE],
+  legacyRakNet: true,
+  listeners: { netherNet: false, rakNet: false },
 }
-let proxy: MCProxy | undefined
+type Listener = keyof DesktopState['listeners']
+const listeners: Partial<Record<Listener, LanListener>> = {}
+const bothListeners: Listener[] = ['netherNet', 'rakNet']
+let restoreError: string | undefined
 
 function createWindow() {
   const appPath = app.getAppPath()
@@ -66,6 +71,11 @@ function parseAddress(address: string) {
   if (!host || extra.length) {
     throw new Error('Invalid address: Format must be <address> or <address>:<port>.')
   }
+  if (host.length > 254 || !host.replace(/\.$/, '').split('.').every((label) =>
+    /^[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?$/i.test(label),
+  )) {
+    throw new Error('Invalid server hostname or IPv4 address.')
+  }
   const port = portText === undefined ? BEDROCK_PORT : Number(portText)
   if ((portText !== undefined && !/^\d+$/.test(portText)) || port < 1 || port > 65535) {
     throw new Error('Invalid address: Port must be a number between 1 and 65535.')
@@ -73,27 +83,72 @@ function parseAddress(address: string) {
   return { host, port }
 }
 
+function updateListenerState() {
+  for (const key of bothListeners) state.listeners[key] = listeners[key]?.active ?? false
+}
+
+function listenerChanged(key: Listener, listener: LanListener, error?: string) {
+  enqueue(() => {
+    if (quitting || listeners[key] !== listener) return
+    if (listener.exited) delete listeners[key]
+    updateListenerState()
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (error) window.webContents.send('fromMain', { command: 'showError', error } satisfies DesktopEvent)
+      window.webContents.send('fromMain', { command: 'updateState', state } satisfies DesktopEvent)
+    }
+  })
+}
+
+async function stopListeners(keys: Listener[]) {
+  await Promise.all(keys.map(async (key) => {
+    const listener = listeners[key]
+    delete listeners[key]
+    await listener?.close()
+  }))
+  updateListenerState()
+}
+
+async function startListeners(keys: Listener[]) {
+  const server = state.serverList[state.activeServerIndex]
+  if (!server) return
+  const target = parseAddress(server.address)
+  const adapter = state.selectedInterface.ipv4
+  const enabled = keys.filter((key) => !listeners[key] && (key !== 'rakNet' || state.legacyRakNet))
+  const outcomes = await Promise.allSettled(enabled.map(async (key) => {
+    const changed = (listener: LanListener, error?: string) => listenerChanged(key, listener, error)
+    listeners[key] = key === 'netherNet'
+      ? await LanListener.netherNet(target, adapter, changed)
+      : await LanListener.rakNet(target, adapter, state.localPortRange, changed)
+  }))
+  updateListenerState()
+  const errors = outcomes.flatMap((outcome, index) => outcome.status === 'rejected'
+    ? [`${enabled[index] === 'netherNet' ? 'NetherNet' : 'Legacy RakNet'}: ${errorMessage(outcome.reason)}`]
+    : [])
+  if (errors.length) throw new Error(errors.join('\n'))
+}
+
 async function activateProxy(index: number) {
   const server = Number.isInteger(index) ? state.serverList[index] : undefined
-  if (!server || proxy) return
+  if (!server) return
+  if (index !== state.activeServerIndex) {
+    await deactivateProxy()
+    state.activeServerIndex = index
+    server.active = true
+  }
+  await retryListeners()
+}
 
-  proxy = await MCProxy.start({
-    ...parseAddress(server.address),
-    interfaceAddress: state.selectedInterface.ipv4,
-    localPortRange: state.localPortRange,
-  })
-  state.activeServerIndex = index
-  server.active = true
+async function retryListeners() {
+  const inactive = bothListeners.filter((key) => !listeners[key]?.active)
+  await stopListeners(inactive)
+  await startListeners(inactive)
 }
 
 async function deactivateProxy() {
-  if (!proxy) return
-
-  await proxy.close()
+  await stopListeners(bothListeners)
   const server = state.serverList[state.activeServerIndex]
   if (server) server.active = false
   state.activeServerIndex = -1
-  proxy = undefined
 }
 
 function saveState() {
@@ -118,13 +173,15 @@ async function restoreState() {
   }))
   state.selectedInterface = saved.selectedInterface ?? defaultInterface
   state.localPortRange = isPortRange(saved.localPortRange) ? saved.localPortRange : [...DEFAULT_PORT_RANGE]
+  state.legacyRakNet = typeof saved.legacyRakNet === 'boolean' ? saved.legacyRakNet : true
   refreshInterfaces()
 
   if (typeof saved.activeServerIndex === 'number' && saved.activeServerIndex >= 0) {
     try {
       await activateProxy(saved.activeServerIndex)
     } catch (error) {
-      console.error('Could not restore the active proxy:', error)
+      restoreError = errorMessage(error)
+      console.error('Could not restore all active listeners:', error)
     }
   }
 }
@@ -147,34 +204,37 @@ async function updateState(message: DesktopCommand) {
     case 'activateProxy':
       await activateProxy(message.index)
       break
+    case 'retryListeners':
+      await retryListeners()
+      break
     case 'deactivateProxy':
       await deactivateProxy()
       break
-    case 'selectInterface':
-    case 'selectPortRange': {
-      const selected = message.command === 'selectInterface' ? state.interfaceList[message.index] : undefined
-      const range = message.command === 'selectPortRange' ? message.newLocalPortRange : undefined
-      if (!selected && !isPortRange(range)) return
-
-      const activeIndex = state.activeServerIndex
-      await deactivateProxy()
-      if (selected) {
-        state.selectedInterface = selected
-        refreshInterfaces()
-      }
-      if (range) state.localPortRange = range
-      try {
-        await activateProxy(activeIndex)
-      } catch (error) {
-        saveState()
-        throw error
-      }
+    case 'selectInterface': {
+      const selected = state.interfaceList[message.index]
+      if (!selected || selected.selected) return
+      await stopListeners(bothListeners)
+      state.selectedInterface = selected
+      refreshInterfaces()
+      await startListeners(bothListeners)
+      break
+    }
+    case 'selectPortRange':
+      if (!isPortRange(message.newLocalPortRange)) return
+      await stopListeners(['rakNet'])
+      state.localPortRange = message.newLocalPortRange
+      await startListeners(['rakNet'])
+      break
+    case 'setLegacyRakNet': {
+      if (typeof message.enabled !== 'boolean' || message.enabled === state.legacyRakNet) return
+      state.legacyRakNet = message.enabled
+      if (message.enabled) await startListeners(['rakNet'])
+      else await stopListeners(['rakNet'])
       break
     }
     default:
       return
   }
-  saveState()
 }
 
 function reply(event: IpcMainEvent, message: DesktopEvent) {
@@ -183,8 +243,19 @@ function reply(event: IpcMainEvent, message: DesktopEvent) {
 
 // Serialize proxy and settings changes so UDP listeners and saved state stay in sync.
 let pending = Promise.resolve()
+let quitting = false
+let quitReady = false
+
+function enqueue(action: () => void | Promise<void>) {
+  pending = pending.then(action).catch((error) => console.error('Desktop operation failed:', error))
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : String(error)
+}
+
 ipcMain.on('toMain', (event, message: DesktopCommand) => {
-  if (!message || typeof message.command !== 'string') return
+  if (quitting || !message || typeof message.command !== 'string') return
   const window = BrowserWindow.fromWebContents(event.sender)
   if (message.command === 'closeWindow') {
     window?.close()
@@ -195,33 +266,66 @@ ipcMain.on('toMain', (event, message: DesktopCommand) => {
     return
   }
 
-  pending = pending.then(async () => {
+  enqueue(async () => {
     try {
-      if (message.command !== 'requestStateUpdate') await updateState(message)
+      if (message.command === 'requestStateUpdate') {
+        if (restoreError) {
+          reply(event, { command: 'showError', error: restoreError })
+          restoreError = undefined
+        }
+      } else {
+        try {
+          await updateState(message)
+        } finally {
+          saveState()
+        }
+      }
     } catch (error) {
-      reply(event, { command: 'showError', error: error instanceof Error ? error.message : String(error) })
+      reply(event, { command: 'showError', error: errorMessage(error) })
     }
     reply(event, { command: 'updateState', state })
-  }).catch((error) => console.error('Could not reply to the renderer:', error))
+  })
 })
 
 ipcMain.handle('getServerInfo', async (_event, address: string): Promise<ServerInfo> => {
   try {
     if (!state.serverList.some((server) => server.address === address)) throw new Error('Unknown server')
-    const { host, port } = parseAddress(address)
-    const result = await GameDig.query({ type: 'mbe', host, port })
+    const target = parseAddress(address)
+    const result = await Promise.any([
+      queryNetherNet(target).then(({ info }) => ({ name: info.name, numplayers: info.players, maxplayers: info.maxPlayers })),
+      queryRakNet(target),
+    ])
     return { online: true, serverMotd: result.name, players: `${result.numplayers}/${result.maxplayers}` }
   } catch {
     return { online: false, serverMotd: '', players: '' }
   }
 })
 
-void app.whenReady().then(async () => {
+const initialized = app.whenReady().then(async () => {
+  try {
+    writeFileSync(join(app.getPath('userData'), 'lan-listeners.log'), '')
+  } catch (error) {
+    console.error('Could not open the listener log:', error)
+  }
   await restoreState()
+  if (quitting) return
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
+})
+
+app.on('before-quit', (event) => {
+  if (quitReady) return
+  event.preventDefault()
+  if (quitting) return
+  quitting = true
+  void Promise.allSettled([initialized, pending])
+    .then(() => stopListeners(bothListeners))
+    .finally(() => {
+      quitReady = true
+      app.quit()
+    })
 })
 
 app.on('window-all-closed', () => {

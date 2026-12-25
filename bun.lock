@@ -6,7 +6,6 @@
       "name": "mcprism",
       "dependencies": {
         "gamedig": "^5.3.3",
-        "udp-proxy": "^1.2.0",
       },
       "devDependencies": {
         "@types/gamedig": "^5.0.3",
@@ -768,8 +767,6 @@
     "type-fest": ["type-fest@0.13.1", "", {}, "sha512-34R7HTnG0XIJcBSn5XhDd7nNFPRcXYRZrBB2O2jdKqYODldSzBAqzsWoZYYvduky73toYS/ESqxPvkDf/F0XMg=="],
 
     "typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
-
-    "udp-proxy": ["udp-proxy@1.2.0", "", {}, "sha512-LywoS+04QWFmxZxZUv/rl+soygXEo3HCIk1p0N1x395WmvT9RZI82nuVo7sKQX5C+khco5VU724BC6dGqhND3Q=="],
 
     "undici": ["undici@8.14.1", "", {}, "sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ=="],
 

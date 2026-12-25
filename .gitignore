@@ -13,6 +13,7 @@ dist
 dist-ssr
 vuedist
 electron-dist
+helper-dist
 coverage
 *.local
 
