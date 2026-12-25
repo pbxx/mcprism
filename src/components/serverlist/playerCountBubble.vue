@@ -1,12 +1,12 @@
-<script>
-    export default {
-        inject: ["online", "players"]
-    }
+<script setup lang="ts">
+import type { ServerInfo } from '../../../shared/desktop'
+
+defineProps<{ info?: ServerInfo }>()
 </script>
 
 <template>
-    <div v-if="online == true" class="playerCountBubble online"><span>{{players}}</span> <i class="bi bi-circle-fill"></i></div>
-    <div v-else-if="online == -1" class="playerCountBubble loading"><span>...</span></div>
+    <div v-if="info?.online" class="playerCountBubble online"><span>{{info.players}}</span> <i class="bi bi-circle-fill"></i></div>
+    <div v-else-if="!info" class="playerCountBubble loading"><span>...</span></div>
     <div v-else class="playerCountBubble offline"><span>offline</span> <i class="bi bi-circle-fill"></i></div>
 </template>
 

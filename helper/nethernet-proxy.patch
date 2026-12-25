@@ -1,0 +1,332 @@
+diff --git a/cmd/nethernet-proxy/bedrock.go b/cmd/nethernet-proxy/bedrock.go
+--- a/cmd/nethernet-proxy/bedrock.go
++++ b/cmd/nethernet-proxy/bedrock.go
+@@ -209,6 +209,8 @@ func serveTransfer(conn packetConn, host string, port uint16, log *slog.Logger, d
+ 	defer timer.Stop()
+ 
+ 	compressed := false
++	spawnSent := false
++	waitingFor := "network settings request"
+ 	var protocol uint32 // as announced by the console
+ 	send := func(frames ...frame) error {
+ 		b, err := encodeBatch(frames, compressed)
+@@ -227,7 +229,7 @@ func serveTransfer(conn packetConn, host string, port uint16, log *slog.Logger, d
+ 	for {
+ 		data, err := conn.ReadPacket()
+ 		if err != nil {
+-			return fmt.Errorf("read: %w", err)
++			return fmt.Errorf("waiting for %s: %w", waitingFor, err)
+ 		}
+ 		frames, err := decodeBatch(data, compressed)
+ 		if err != nil {
+@@ -248,6 +250,7 @@ func serveTransfer(conn packetConn, host string, port uint16, log *slog.Logger, d
+ 					return err
+ 				}
+ 				compressed = true
++				waitingFor = "login"
+ 			case idLogin:
+ 				// The Login packet is ignored on purpose: the real server authenticates the
+ 				// console after the transfer.
+@@ -257,6 +260,7 @@ func serveTransfer(conn packetConn, host string, port uint16, log *slog.Logger, d
+ 				if err := send(frame{idResourcePacksInfo, tplPacksInfo}); err != nil {
+ 					return err
+ 				}
++				waitingFor = "resource pack response"
+ 			case idResourcePackClientResponse:
+ 				if len(f.payload) == 0 {
+ 					return errors.New("empty resource pack response")
+@@ -275,10 +279,12 @@ func serveTransfer(conn packetConn, host string, port uint16, log *slog.Logger, d
+ 					); err != nil {
+ 						return err
+ 					}
++					waitingFor = "chunk radius request"
+ 				default: // 1: send packs (none offered), 2: all packs downloaded
+ 					if err := send(frame{idResourcePackStack, tplPackStack}); err != nil {
+ 						return err
+ 					}
++					waitingFor = "resource pack completion"
+ 				}
+ 			case idRequestChunkRadius:
+ 				if err := send(
+@@ -288,7 +294,14 @@ func serveTransfer(conn packetConn, host string, port uint16, log *slog.Logger, d
+ 				); err != nil {
+ 					return err
+ 				}
+-			case idSetLocalPlayerAsInitialised:
++				spawnSent = true
++				waitingFor = "spawn confirmation"
++			case idSetLocalPlayerAsInitialised, idPlayerAuthInput:
++				// A client sending gameplay input after PlayerSpawn is ready for Transfer,
++				// even if its explicit initialization packet was not received.
++				if !spawnSent {
++					continue
++				}
+ 				if err := send(frame{idTransfer, transferPayload(host, port, protocol)}); err != nil {
+ 					return err
+ 				}
+diff --git a/cmd/nethernet-proxy/config.go b/cmd/nethernet-proxy/config.go
+index c5ec2d8..90eab82 100644
+--- a/cmd/nethernet-proxy/config.go
++++ b/cmd/nethernet-proxy/config.go
+@@ -131,7 +131,12 @@ func infoURL(w WorldConfig) string {
+ 
+ // fetchInfo asks a NetherNet server for its public info (name, version, level, players).
+ func fetchInfo(url string) (serverInfo, error) {
+-	client := http.Client{Timeout: infoTimeout}
++	client := http.Client{
++		Timeout: infoTimeout,
++		CheckRedirect: func(*http.Request, []*http.Request) error {
++			return http.ErrUseLastResponse
++		},
++	}
+ 	resp, err := client.Get(url)
+ 	if err != nil {
+ 		return serverInfo{}, err
+@@ -144,6 +149,9 @@ func fetchInfo(url string) (serverInfo, error) {
+ 	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&info); err != nil {
+ 		return serverInfo{}, fmt.Errorf("unreadable answer: %w", err)
+ 	}
++	if info.Name == "" || info.Protocol <= 0 || info.Version == "" || info.Players < 0 || info.MaxPlayers < 0 {
++		return serverInfo{}, errors.New("response is missing valid NetherNet server metadata")
++	}
+ 	return info, nil
+ }
+ 
+diff --git a/cmd/nethernet-proxy/icelite.go b/cmd/nethernet-proxy/icelite.go
+index e1a6b7b..7c041af 100644
+--- a/cmd/nethernet-proxy/icelite.go
++++ b/cmd/nethernet-proxy/icelite.go
+@@ -48,7 +48,11 @@ func randomString(n int) string {
+ }
+ 
+ func newICELite(log *slog.Logger) (*iceLite, error) {
+-	udp, err := net.ListenUDP("udp4", &net.UDPAddr{})
++	var addr net.UDPAddr
++	if lanIP.IsValid() {
++		addr.IP = net.IP(lanIP.AsSlice())
++	}
++	udp, err := net.ListenUDP("udp4", &addr)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -130,6 +134,10 @@ func (l *iceLite) handleSTUN(b []byte, from *net.UDPAddr) {
+ // The error is the reason the host's interfaces could not be listed (for example a sandbox that
+ // blocks netlink sockets); an empty list without an error means there is no usable address.
+ func localCandidates(port int, ufrag string) ([]string, error) {
++	if lanIP.IsValid() {
++		return []string{fmt.Sprintf("a=candidate:1 1 udp 2130706431 %s %d typ host generation 0 ufrag %s network-id 0 network-cost 0",
++			lanIP, port, ufrag)}, nil
++	}
+ 	ifaces, err := net.Interfaces()
+ 	if err != nil {
+ 		return nil, fmt.Errorf("list network interfaces: %w", err)
+diff --git a/cmd/nethernet-proxy/main.go b/cmd/nethernet-proxy/main.go
+index 0633e0c..f90b0ff 100644
+--- a/cmd/nethernet-proxy/main.go
++++ b/cmd/nethernet-proxy/main.go
+@@ -13,6 +13,5 @@ import (
+ 	"encoding/hex"
+ 	"flag"
+ 	"fmt"
+-	"hash/fnv"
+ 	"log/slog"
+ 	"net"
+@@ -46,6 +46,10 @@ func main() {
+ 	var servers stringList
+ 	flag.Var(&servers, "server", "server to announce, as host:port (repeatable; no config file needed)")
+ 	check := flag.Bool("check", false, "ask the configured servers once, print the result and exit")
++	managed := flag.Bool("mcprism-parent", false, "stop when the parent closes stdin")
++	lanAddress := flag.String("lan-ip", "", "IPv4 address of the LAN adapter")
++	raknet := flag.String("raknet", "", "forward legacy RakNet to host:port instead of advertising NetherNet")
++	secondary := flag.Int("secondary-port", 0, "secondary local RakNet port")
+ 	verbose := flag.Bool("v", false, "debug logging")
+ 	showVersion := flag.Bool("version", false, "print the version and exit")
+ 	flag.BoolVar(&dumpPackets, "dump", false, "log the ID and size of every Bedrock packet (debugging)")
+@@ -63,6 +67,23 @@ func main() {
+ 	}
+ 	log := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
+ 
++	ctx, stop := ossignal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
++	defer stop()
++	if *managed {
++		stopOnParentExit(stop)
++	}
++	if err := selectLAN(*lanAddress); err != nil {
++		log.Error("select LAN adapter", "error", err)
++		os.Exit(1)
++	}
++	if *raknet != "" {
++		if err := runRakNet(ctx, log, *raknet, *secondary); err != nil {
++			log.Error("RakNet listener", "error", err)
++			os.Exit(1)
++		}
++		return
++	}
++
+ 	cfg, err := resolveConfig(*configPath, explicit, servers)
+ 	if err != nil {
+ 		log.Error("configuration", "error", err)
+@@ -72,10 +93,7 @@ func main() {
+ 		os.Exit(checkServers(cfg, os.Stdout))
+ 	}
+ 
+-	ctx, stop := ossignal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+-	defer stop()
+-
+-	conn, err := net.ListenPacket("udp4", cfg.Bind)
++	conn, err := listenLAN(ctx, cfg.Bind)
+ 	if err != nil {
+ 		log.Error("listen for LAN discovery", "error", err)
+ 		os.Exit(1)
+@@ -90,10 +108,15 @@ func main() {
+ 		go w.refreshLoop(ctx)
+ 	}
+ 	log.Info("announcing worlds on LAN", "version", version, "bind", cfg.Bind, "worlds", len(cfg.Worlds))
+-	go m.run()
+-
+-	<-ctx.Done()
++	go func() {
++		<-ctx.Done()
++		_ = conn.Close()
++	}()
++	m.run()
+ 	_ = conn.Close()
++	if ctx.Err() == nil {
++		os.Exit(1)
++	}
+ }
+ 
+ // mux owns the single UDP discovery socket and routes packets to the worlds.
+@@ -156,6 +179,9 @@ func (m *mux) run() {
+ 		}
+ 		pk, err := openPacket(buf[:n])
+ 		if err != nil {
++			if pk.kind == pktReliable || pk.kind == pktMessage {
++				m.log.Debug("invalid LAN signaling packet", "kind", pk.kind, "bytes", n, "error", err)
++			}
+ 			continue
+ 		}
+ 		m.mu.RLock()
+@@ -165,7 +191,12 @@ func (m *mux) run() {
+ 			continue
+ 		}
+ 		m.mu.Lock()
+-		m.peers[pk.sender] = peerEntry{addr: addr, seen: time.Now(), version: pk.version}
++		previous, known := m.peers[pk.sender]
++		version := max(previous.version, pk.version)
++		if pk.reliable {
++			version = max(version, 1)
++		}
++		m.peers[pk.sender] = peerEntry{addr: addr, seen: time.Now(), version: version}
+ 		m.mu.Unlock()
+ 
+ 		switch pk.kind {
+@@ -172,4 +203,7 @@ func (m *mux) run() {
+ 		case pktRequest:
++			if !known {
++				m.log.Debug("LAN discovery request", "peer", pk.sender, "from", addr)
++			}
+ 			m.mu.RLock()
+ 			for _, w := range m.worlds {
+ 				if card := w.currentCard(); card != nil {
+@@ -188,12 +222,16 @@ func (m *mux) run() {
+ 					continue
+ 				}
+ 			}
+-			if w == nil || pk.data == "" || pk.data == "Ping" {
++			if pk.data == "" || pk.data == "Ping" {
++				continue
++			}
++			if w == nil {
++				m.log.Debug("LAN signal for unknown world", "peer", pk.sender, "world", pk.recipient)
+ 				continue
+ 			}
+ 			sig, err := parseSignal(pk.data)
+ 			if err != nil {
+-				m.log.Debug("bad signal", "error", err)
++				m.log.Debug("invalid LAN signal", "peer", pk.sender, "bytes", len(pk.data))
+ 				continue
+ 			}
+ 			w.onSignal(pk.sender, sig)
+@@ -223,12 +260,11 @@ type world struct {
+ }
+ 
+ func newWorld(m *mux, cfg WorldConfig) *world {
+-	h := fnv.New64a()
+-	_, _ = fmt.Fprintf(h, "%s|%s|%d", cfg.Name, cfg.Host, cfg.Port)
+ 	nonce := make([]byte, 16)
+ 	_, _ = rand.Read(nonce)
+ 	return &world{
+-		m: m, cfg: cfg, id: h.Sum64() | 1<<62, nonce: hex.EncodeToString(nonce),
++		// A LAN session gets a new ID alongside its nonce, even for the same upstream.
++		m: m, cfg: cfg, id: randUint64() | 1<<62, nonce: hex.EncodeToString(nonce),
+ 		log:  m.log.With("world", cfg.Name),
+ 		negs: map[negKey]*negotiation{},
+ 	}
+@@ -253,6 +289,13 @@ func (w *world) refresh() {
+ 	url := infoURL(w.cfg)
+ 	info, err := fetchInfo(url)
+ 	if err != nil {
++		w.mu.Lock()
++		wasAnnounced := w.card != nil
++		w.card = nil
++		w.mu.Unlock()
++		if wasAnnounced {
++			w.log.Warn("world withdrawn", "error", err)
++		}
+ 		w.log.Warn("server info unavailable", "url", url, "error", err)
+ 		return
+ 	}
+@@ -259,6 +302,7 @@ func (w *world) refresh() {
+ 	card := serverCard{
+-		Name: info.Name, Version: info.Version, Level: info.Level, Nonce: w.nonce,
++		Name: "MCPrism", Version: info.Version, Nonce: w.nonce,
++		Level: "MCPrism: " + info.Name,
+ 		Protocol: info.Protocol, Players: info.Players, Max: info.MaxPlayers, GameType: info.GameType,
+ 	}.marshal()
+ 	w.mu.Lock()
+ 	first := w.card == nil
+@@ -313,6 +357,7 @@ func (w *world) onSignal(peer uint64, s signal) {
+ 		n := newNegotiation()
+ 		w.negs[key] = n
+ 		w.mu.Unlock()
++		w.log.Info("LAN join requested", "peer", peer, "conn", s.connID)
+ 		go func() {
+ 			defer func() { <-w.m.sem }()
+ 			w.negotiate(s, peer, n, w.transfer)
+diff --git a/cmd/nethernet-proxy/nethernet.go b/cmd/nethernet-proxy/nethernet.go
+--- a/cmd/nethernet-proxy/nethernet.go
++++ b/cmd/nethernet-proxy/nethernet.go
+@@ -120,19 +120,8 @@ func openPacket(b []byte) (discoveryPacket, error) {
+ 		if pk.kind == pktAck {
+ 			return pk, nil
+ 		}
+-		// The rest is a complete Message payload of the same sender.
+-		var inner struct {
+-			Length, Kind    uint16
+-			Sender, Version uint64
+-		}
+-		if err := binary.Read(r, binary.LittleEndian, &inner); err != nil {
+-			return pk, err
+-		}
+-		if inner.Kind != pktMessage || inner.Sender != pk.sender {
+-			return pk, errors.New("bad reliable packet")
+-		}
+-		pk.kind, pk.reliable = pktMessage, true
+-		return pk, pk.readMessage(r)
++		err := pk.readWrapped(r)
++		return pk, err
+ 	}
+ 	return pk, nil
+ }
+@@ -228,7 +217,9 @@ func (c serverCard) marshal() []byte {
+ 	putVarint32(&b, c.GameType)
+ 	b.WriteByte(0) // editor world
+ 	b.WriteByte(0) // hardcore
+-	b.WriteByte(1) // accepts online auth
++	// Only the upstream authenticates the player after Transfer. Asking for
++	// online auth here can stall before the client even sends a LAN offer.
++	b.WriteByte(0) // accepts online auth
+ 	b.WriteByte(1) // accepts self-signed auth
+ 	putString(&b, c.Nonce)
+ 	putVarint32(&b, 4) // connection type: LAN

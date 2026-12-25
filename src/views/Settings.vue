@@ -1,62 +1,40 @@
-<script setup>
-import { get } from 'http';
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { isPortRange, NETHERNET_PORT } from '../../shared/desktop'
+import { useDesktopStore } from '../stores/desktop'
 import proxyStatusBar from '../components/serverlist/proxyStatus.vue'
 import serverDivider from '../components/serverlist/serverlist-divider.vue'
 
+const { interfaceList, localPortRange, legacyRakNet, error } = storeToRefs(useDesktopStore())
+const lowPort = ref<number | string>(localPortRange.value[0])
+const highPort = ref<number | string>(localPortRange.value[1])
 
-</script>
+watch(localPortRange, ([low, high]) => {
+    lowPort.value = low
+    highPort.value = high
+})
 
-<script>
-export default {
-    inject: ['activeServerIndex', 'interfaceList', 'selectedInterface', 'localPortRange'],
-    data: function() {
-        return {
-            //selectedInterface: {}
-            lowPort: 0,
-            highPort: 1,
-        }
-    },
-    created() {
-        console.log(`This is happening in Settings.vue`, this.selectedInterface)
-        this.lowPort = this.localPortRange[0]
-        this.highPort = this.localPortRange[1]
-    },
-    methods: {
-        selectInterface(event, index) {
-            window.ipcRenderer.send('toMain', { command: 'selectInterface', index })
-        },
-        selectPortRange(event) {
-            var newLocalPortRange = [ this.lowPort, this.highPort ]
-            if (this.validatePorts(this.lowPort, this.highPort)) {
-                window.ipcRenderer.send('toMain', { command: 'selectPortRange', newLocalPortRange })
-            }
-            
-        },
-        getServerListLength() {
-            var len = this.serverList.length
-            return len
-        },
-        validatePorts() {
-            var valid = true
-            if (this.highPort > 65535) {
-                valid = false
-                this.highPort = 65535
-            }
-            if (this.highPort < 0) {
-                valid = false
-                this.highPort = 0
-            }
-            if (this.lowPort > 65535) {
-                valid = false
-                this.lowPort = 65535
-            }
-            if (this.lowPort < 0) {
-                valid = false
-                this.lowPort = 0
-            }
-            return valid
-        }
-    },
+function selectInterface(event: Event) {
+    if (!(event.target instanceof HTMLSelectElement)) return
+    error.value = ''
+    window.mcprism?.send({ command: 'selectInterface', index: event.target.selectedIndex })
+}
+
+function selectPortRange() {
+    const newLocalPortRange = [lowPort.value, highPort.value]
+    if (!isPortRange(newLocalPortRange)) {
+        error.value = 'Enter a range from 0 to 65535 with a port other than 7551 or 19132.'
+        return
+    }
+    error.value = ''
+    window.mcprism?.send({ command: 'selectPortRange', newLocalPortRange })
+}
+
+function setLegacyRakNet(event: Event) {
+    if (!(event.target instanceof HTMLInputElement)) return
+    error.value = ''
+    window.mcprism?.send({ command: 'setLegacyRakNet', enabled: event.target.checked })
 }
 </script>
 
@@ -67,24 +45,37 @@ export default {
             <h1>Settings</h1>
         </div>
         <div class="sl-bottom">
-            <serverDivider text="Default Interface"/>
-            <p v-if="platform == 'darwin'" class="settingsNote"><em>Note: Selecting interfaces may not work in macOS... It is recommended to use 0.0.0.0</em></p>
+            <serverDivider text="Network adapter"/>
             <div class="settingsObject">
                 <!--<p v-if="activeServerIndex != null && serverList.length">No active servers. Click the activate button on a server to begin. </p>-->
-                <select v-if="interfaceList.length > 0" class="form-select" multiple aria-label="multiple select example" @change="selectInterface($event, $event.target.selectedIndex)" >
-                    <option v-for="(iface, index) of interfaceList" :selected="iface.selected">{{iface.ipv4}} <span class="ifSubtitle">({{iface.ifKey}})</span></option>
+                <select v-if="interfaceList.length > 0" class="form-select" size="4" aria-label="Network adapter for both listeners" @change="selectInterface">
+                    <option v-for="iface in interfaceList" :key="`${iface.ifKey}:${iface.ipv4}`" :selected="iface.selected">{{iface.ifKey === 'default' ? 'All adapters' : `${iface.ipv4} (${iface.ifKey})`}}</option>
                 </select>
                 <p v-else class="error">There was a problem loading your system's network adapters...</p>
             </div>
-            <serverDivider text="Port Range"/>
-            <p class="settingsNote"><em>Bedrock proxy requires access to UDP port 19132, as well as a random selected one from the range below (default 49,000-65,535).</em></p>
+            <serverDivider text="NetherNet"/>
+            <p class="settingsNote">
+                NetherNet is always on when a server is active. Allow inbound UDP from your local network
+                for nethernet-proxy: port {{ NETHERNET_PORT }} for discovery and additional
+                UDP ports automatically chosen for WebRTC joins.
+            </p>
+            <serverDivider text="Legacy RakNet"/>
+            <div class="form-check form-switch">
+                <input id="legacy-raknet" class="form-check-input" type="checkbox" role="switch" :checked="legacyRakNet" @change="setLegacyRakNet">
+                <label class="form-check-label" for="legacy-raknet">Legacy RakNet listener</label>
+            </div>
+            <p class="settingsNote">RakNet uses UDP 19132 and a secondary port from this range.</p>
             <div class="settingsObject portRange">
                 <!--<p v-if="activeServerIndex != null && serverList.length">No active servers. Click the activate button on a server to begin. </p>-->
-                <input type="number" class="form-control" v-model="lowPort" :min=0 :max=65535 @change="selectPortRange($event)">
+                <input type="number" class="form-control" aria-label="Lowest RakNet port" v-model="lowPort" min="0" max="65535" @change="selectPortRange">
                 <span> - </span>
-                <input type="number" class="form-control" v-model="highPort" :min=0 :max=65535 @change="selectPortRange($event)">
+                <input type="number" class="form-control" aria-label="Highest RakNet port" v-model="highPort" min="0" max="65535" @change="selectPortRange">
             </div>
             <p class="settingsNote"><em>All changes are applied and saved automatically!</em></p>
+            <div v-if="error">
+                <button type="button" class="btn-close float-end" aria-label="Dismiss error" @click="error = ''"></button>
+                <p class="error" role="alert">{{ error }}</p>
+            </div>
         </div>
     </div>
 </template>
@@ -127,7 +118,15 @@ export default {
         height: calc(100% - 88px);
         overflow-x: hidden;
         overflow-y: auto;
-        padding: 18px 18px 0 18px;
+        padding: 18px 18px 12px;
+    }
+
+    .sl-bottom > .sl-divider {
+        margin-bottom: 6px;
+    }
+
+    .sl-bottom > .form-check {
+        margin-bottom: 8px;
     }
 
     .addServerButton > i {
@@ -146,7 +145,8 @@ export default {
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding: 18px;
+        padding: 0 18px;
+        margin-bottom: 16px;
     }
 
 
@@ -154,13 +154,15 @@ export default {
         color: var(--bodytext-color);
         font-size: 14px;
         font-family: "Open Sans Regular";
-        padding: 8px 18px 0 18px;
+        padding: 0 18px;
+        margin-bottom: 0;
     }
 
     
     .settingsObject.portRange {
         flex-direction: row;
         justify-content: center;
+        margin-bottom: 12px;
     }
 
     .settingsObject.portRange input {
@@ -179,10 +181,14 @@ export default {
     }
 
     .settingsNote {
-        padding: 8px 18px 0 18px;
+        padding: 0 18px;
         font-size: 12.9px;
         text-align: center;
-        margin-bottom: 0px!important;
+        margin-bottom: 12px;
+    }
+
+    .settingsNote:last-child {
+        margin-bottom: 0;
     }
 
     

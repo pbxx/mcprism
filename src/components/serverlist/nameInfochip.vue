@@ -1,7 +1,5 @@
-<script>
-    export default {
-        inject: ["serverMotd"]
-    }
+<script setup lang="ts">
+defineProps<{ serverMotd: string }>()
 </script>
 
 <template>

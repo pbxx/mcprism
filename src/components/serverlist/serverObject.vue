@@ -1,136 +1,88 @@
-<script setup>
-import { ref, computed } from 'vue'
-
+<script setup lang="ts">
+import { shallowRef, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import type { SavedServer, ServerInfo } from '../../../shared/desktop'
+import { useDesktopStore } from '../../stores/desktop'
 import playerCountBubble from './playerCountBubble.vue'
 import nameInfochip from './nameInfochip.vue'
-</script>
 
-<script>
-export default {
-    props: ["address", "image", "index", "isActiveServerDisplay"],
-    inject: ['serverList', 'activeServerIndex'],
-    data() {
-        return {
-            online: -1,
-            serverMotd: 'Loading server info...',
-            players: ''
-        }
-    },
-    created() {
-        if (!this.isActiveServerDisplay) {
-            //get initial server info for server bubble
-            this.checkServerInfo(this.index)
-        }
-    },
-    updated() {
-        // props are exposed on `this`
-        console.log(`This is happening in serverObject.vue`, this.address, this.index)
-        if (this.isActiveServerDisplay && this.activeServerIndex != -1) {
-            //get updated server info for server bubble
-            //default values first, so the bubble appears as loading
-            this.online = -1,
-            this.serverMotd = 'Loading server info...',
-            this.players = ''
-            this.checkServerInfo(this.activeServerIndex)
-        }
-        
-    },
-    mounted() {
-        window.ipcRenderer.receive('fromMain', (arg) => {
-        //console.log(arg, this.index) // prints "pong" in the DevTools console
-            if (arg.command == 'serverInfoResponse' && arg.index == this.index ) {
-                //this is a response to this server's info request
-                //update data for regular server display
-                console.log(arg.online)
-                this.online = arg.online
-                this.serverMotd = arg.serverMotd
-                this.players = arg.players
-            } else if (this.isActiveServerDisplay && arg.command == 'serverInfoResponse' && arg.index == this.activeServerIndex ) {
-                //update data for active server display
-                console.log(arg.online)
-                this.online = arg.online
-                this.serverMotd = arg.serverMotd
-                this.players = arg.players
-            }
-        })
-    },
-    methods: {
-        deactivateProxy(index) {
-            console.log(`Proxy de-activation requested for index ${index}`)
-            window.ipcRenderer.send('toMain', { command: 'deactivateProxy', index })
-        },
-        activateProxy(index) {
-            console.log(`Proxy activation requested for index ${index}`)
-            window.ipcRenderer.send('toMain', { command: 'activateProxy', index })
-        },
-        deleteServer(index) {
-            console.log(`Server deletion requested for index ${index}`)
-            window.ipcRenderer.send('toMain', { command: 'deleteServer', index })
-        },
-        serverSettings(index) {
-            console.log(`Server settings requested for index ${index}`)
-        },
-        checkServerInfo(index) {
-            console.log(`Server info requested for index ${index}`)
-            window.ipcRenderer.send('toMain', { command: 'getServerInfo', index })
-        }
-    },
-    provide() {
-        return {
-            online: computed(() => this.online),
-            serverMotd: computed(() => this.serverMotd),
-            players: computed(() => this.players),
-        }
+const props = defineProps<{
+    server?: SavedServer
+    index: number
+    isActiveServerDisplay?: boolean
+}>()
+const info = shallowRef<ServerInfo>()
+const { listeners, legacyRakNet, error } = storeToRefs(useDesktopStore())
+
+watch(() => props.server?.address, async (address, _previous, onCleanup) => {
+    info.value = undefined
+    if (!address || !window.mcprism) return
+
+    let current = true
+    onCleanup(() => { current = false })
+    try {
+        const result = await window.mcprism.getServerInfo(address)
+        if (current) info.value = result
+    } catch {
+        if (current) info.value = { online: false, serverMotd: '', players: '' }
     }
-    
+}, { immediate: true })
+
+function deactivateProxy() {
+    error.value = ''
+    window.mcprism?.send({ command: 'deactivateProxy' })
+}
+
+function activateProxy() {
+    error.value = ''
+    window.mcprism?.send({ command: 'activateProxy', index: props.index })
+}
+
+function retryListeners() {
+    error.value = ''
+    window.mcprism?.send({ command: 'retryListeners' })
+}
+
+function deleteServer() {
+    error.value = ''
+    window.mcprism?.send({ command: 'deleteServer', index: props.index })
+}
+
+function serverSettings() {
+    console.log(`Server settings requested for index ${props.index}`)
 }
 </script>
 
 <template>
-    <div v-if="isActiveServerDisplay && activeServerIndex == -1" class="serverObject inactive">
+    <div v-if="isActiveServerDisplay && !server" class="serverObject inactive">
         <div class="so-inactive-textbox">
             <h2>No server active</h2>
             <p>Click the <i class="bi bi-power"></i> button on a server below to start the proxy</p>
         </div>
     </div>
-    <div v-else-if="isActiveServerDisplay && activeServerIndex != -1" class="serverObject active">
+    <div v-else-if="server && (isActiveServerDisplay || !server.active)" class="serverObject" :class="{ active: isActiveServerDisplay }">
         <div class="so-stack">
             <div class="ic-left">
                 <img src="../../assets/img/mc-block.png" />
             </div>
             <div class="ic-right">
-                <nameInfochip />
+                <nameInfochip :server-motd="info?.serverMotd ?? 'Loading server info...'" />
                 <div class="srv-infoChip">
                     <span class="label">Address:</span>
-                    <span class="data">{{serverList[activeServerIndex].address}}</span>
+                    <span class="data">{{server.address}}</span>
                 </div>
             </div>
         </div>
-        <div class="so-stack buttonstack">
-            <button type="button" class="btn btn-secondary btn-sm" @click="deactivateProxy(index)"><i class="bi bi-power"></i></button>
+        <div v-if="isActiveServerDisplay" class="so-stack buttonstack">
+            <button v-if="!listeners.netherNet || (legacyRakNet && !listeners.rakNet)" type="button" class="btn btn-secondary btn-sm" title="Retry listeners" aria-label="Retry listeners" @click="retryListeners"><i class="bi bi-arrow-clockwise"></i></button>
+            <button type="button" class="btn btn-secondary btn-sm" title="Deactivate server" aria-label="Deactivate server" @click="deactivateProxy"><i class="bi bi-power"></i></button>
         </div>
-        <playerCountBubble online="online" min="3" max="22"/>
-    </div>
-    <div v-else-if="!serverList[index].active" class="serverObject">
-        <div class="so-stack">
-            <div class="ic-left">
-                <img src="../../assets/img/mc-block.png" />
-            </div>
-            <div class="ic-right">
-                <nameInfochip />
-                
-                <div class="srv-infoChip">
-                    <span class="label">Address:</span>
-                    <span class="data">{{serverList[index].address}}</span>
-                </div>
-            </div>
+        <div v-else class="so-stack buttonstack">
+            <button type="button" class="btn btn-success btn-sm" @click="activateProxy"><i class="bi bi-power"></i></button>
+            <button type="button" class="btn btn-secondary btn-sm" @click="serverSettings"><i class="bi bi-gear-fill"></i></button>
+            <button type="button" class="btn btn-danger btn-sm" @click="deleteServer"><i class="bi bi-trash-fill"></i></button>
         </div>
-        <div class="so-stack buttonstack">
-            <button type="button" class="btn btn-success btn-sm" @click="activateProxy(index)"><i class="bi bi-power"></i></button>
-            <button type="button" class="btn btn-secondary btn-sm" @click="serverSettings(index)"><i class="bi bi-gear-fill"></i></button>
-            <button type="button" class="btn btn-danger btn-sm" @click="deleteServer(index)"><i class="bi bi-trash-fill"></i></button>
-        </div>
-        <playerCountBubble online="offline" min="3" max="22"/>
+        <playerCountBubble :info="info" />
     </div>
 </template>
 
