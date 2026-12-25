@@ -18,6 +18,7 @@
     "preview": "vite preview",
     "test": "bun run test:unit",
     "test:unit": "vitest run --environment jsdom",
+    "screenshots": "bun scripts/capture-screenshots.mjs",
     "tauri": "tauri",
     "tauri:build": "tauri build --no-bundle -- --locked",
     "icons:generate": "bun scripts/generate-icons.mjs",

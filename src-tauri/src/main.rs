@@ -1,6 +1,8 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod desktop;
+#[cfg(all(windows, feature = "screenshots"))]
+mod screenshots;
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -110,6 +112,12 @@ fn init_desktop(app: &tauri::AppHandle) -> Result<Desktop> {
 }
 
 fn main() -> tauri::Result<()> {
+    let context = tauri::generate_context!();
+    #[cfg(all(windows, feature = "screenshots"))]
+    if let Some(output) = std::env::var_os("LANCUBE_SCREENSHOT_OUTPUT") {
+        return screenshots::run(context, output.into());
+    }
+
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![desktop_command, get_server_info])
         .setup(|app| {
@@ -147,7 +155,7 @@ fn main() -> tauri::Result<()> {
             #[cfg(not(target_os = "macos"))]
             let _ = (window, event);
         })
-        .build(tauri::generate_context!())?;
+        .build(context)?;
 
     app.run(|app, event| match event {
         RunEvent::ExitRequested { api, .. } => {

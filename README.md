@@ -56,6 +56,7 @@ bun run tauri dev
 | `bun run typecheck` | Check Vue templates and TypeScript. |
 | `bun run test` | Run the Vue component tests with Vitest. |
 | `bun run build` | Type-check and build the Tauri renderer. |
+| `bun run screenshots` | On Windows, open the Tauri app with fixture data and capture the main and settings views to `assets/images/docs/` using the installed WebView2 runtime. Requires the normal Windows Tauri development prerequisites. |
 | `bun run tauri:build` | Build the standalone desktop executable without an installer bundle. |
 | `cargo fmt --all --check` | Check formatting for the Rust workspace. |
 | `cargo clippy --locked --workspace --all-targets -- -D warnings` | Lint the Rust workspace. |

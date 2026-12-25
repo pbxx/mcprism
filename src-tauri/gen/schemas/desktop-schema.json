@@ -123,10 +123,22 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the capture_screenshot command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-capture-screenshot",
+          "markdownDescription": "Enables the capture_screenshot command without any pre-configured scope."
+        },
+        {
           "description": "Enables the desktop_command command without any pre-configured scope.",
           "type": "string",
           "const": "allow-desktop-command",
           "markdownDescription": "Enables the desktop_command command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the finish_screenshots command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-finish-screenshots",
+          "markdownDescription": "Enables the finish_screenshots command without any pre-configured scope."
         },
         {
           "description": "Enables the get_server_info command without any pre-configured scope.",
@@ -135,10 +147,22 @@
           "markdownDescription": "Enables the get_server_info command without any pre-configured scope."
         },
         {
+          "description": "Denies the capture_screenshot command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-capture-screenshot",
+          "markdownDescription": "Denies the capture_screenshot command without any pre-configured scope."
+        },
+        {
           "description": "Denies the desktop_command command without any pre-configured scope.",
           "type": "string",
           "const": "deny-desktop-command",
           "markdownDescription": "Denies the desktop_command command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the finish_screenshots command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-finish-screenshots",
+          "markdownDescription": "Denies the finish_screenshots command without any pre-configured scope."
         },
         {
           "description": "Denies the get_server_info command without any pre-configured scope.",

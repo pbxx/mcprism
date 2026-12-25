@@ -9,6 +9,10 @@ import 'bootstrap/dist/css/bootstrap.min.css'
 import './assets/main.css'
 
 async function mount() {
+  const screenshots = import.meta.env.MODE === 'screenshots'
+    ? await import('./screenshot-desktop')
+    : undefined
+  screenshots?.installScreenshotDesktopApi()
   if (import.meta.env.MODE === 'tauri') {
     const { installTauriDesktopApi } = await import('./tauri-desktop')
     installTauriDesktopApi()
@@ -18,6 +22,7 @@ async function mount() {
   app.use(createPinia())
   app.use(router)
   app.mount('#app')
+  await screenshots?.captureScreenshots(router)
 }
 
 void mount()
