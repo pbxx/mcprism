@@ -21,6 +21,8 @@
 
 ## Setup
 
+Full installation, usage, network, and troubleshooting guides are available at the [MCPrism documentation](https://pbxx.github.io/mcprism/).
+
 Navigate to the latest release in the releases page, then download the binary for your platform.
 
 The Windows `.exe` is a portable executable, so no installation is needed. Simply open the application and add some servers! 

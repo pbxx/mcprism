@@ -1,0 +1,96 @@
+---
+import { Image } from 'astro:assets';
+import { LinkButton } from '@astrojs/starlight/components';
+import DraftContentNotice from 'virtual:starlight/components/DraftContentNotice';
+
+const { data } = Astro.locals.starlightRoute.entry;
+const { title = data.title, tagline, image, actions = [] } = data.hero || {};
+
+const imageAttrs = {
+	loading: 'eager' as const,
+	decoding: 'async' as const,
+	width: 400,
+	height: 400,
+	alt: image?.alt || '',
+};
+
+let darkImage: ImageMetadata | undefined;
+let lightImage: ImageMetadata | undefined;
+let rawHtml: string | undefined;
+if (image) {
+	if ('file' in image) {
+		darkImage = image.file;
+	} else if ('dark' in image) {
+		darkImage = image.dark;
+		lightImage = image.light;
+	} else {
+		rawHtml = image.html;
+	}
+}
+---
+
+<div class="hero">
+	<div class="mc-listener-rail">
+		<span class="sr-only">Listener status shown in MCPrism:</span>
+		<span class="mc-listener-group">
+			<span class="mc-listener">
+				<span class="mc-listener-name">NetherNet</span>
+				<span class="mc-listener-state">
+					<span class="mc-listener-dot" aria-hidden="true"></span>active
+				</span>
+			</span>
+			<span class="mc-listener">
+				<span class="mc-listener-name">RakNet</span>
+				<span class="mc-listener-state">
+					<span class="mc-listener-dot" aria-hidden="true"></span>active
+				</span>
+			</span>
+		</span>
+		<span class="mc-listener-rail-note" aria-hidden="true">In MCPrism</span>
+	</div>
+	<div class="mc-hero-body">
+		<div class="sl-flex stack">
+			<div class="sl-flex copy">
+				<h1 id="_top" data-page-title set:html={title} />
+				{data.draft && <DraftContentNotice />}
+				{tagline && <div class="tagline" set:html={tagline} />}
+			</div>
+			{
+				actions.length > 0 && (
+					<div class="sl-flex actions">
+						{actions.map(
+							({
+								attrs: { class: className, ...attrs } = {},
+								icon,
+								link: href,
+								text,
+								variant,
+							}) => (
+								<LinkButton
+									{href}
+									{variant}
+									icon={icon?.name}
+									class:list={[className]}
+									{...attrs}
+								>
+									{text}
+									{icon?.html && <Fragment set:html={icon.html} />}
+								</LinkButton>
+							),
+						)}
+					</div>
+				)
+			}
+		</div>
+		{darkImage && (
+			<Image
+				src={darkImage}
+				fetchpriority={lightImage ? undefined : 'high'}
+				{...imageAttrs}
+				class:list={{ 'light:sl-hidden': Boolean(lightImage) }}
+			/>
+		)}
+		{lightImage && <Image src={lightImage} {...imageAttrs} class="dark:sl-hidden" />}
+		{rawHtml && <div class="hero-html sl-flex" set:html={rawHtml} />}
+	</div>
+</div>

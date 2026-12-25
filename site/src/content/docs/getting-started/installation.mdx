@@ -1,0 +1,67 @@
+---
+title: Install MCPrism
+description: Download and launch MCPrism on Windows, macOS, or Linux.
+---
+
+MCPrism is a desktop app for Windows, macOS, and Linux. Release packages include everything the app needs, including the LAN helper that announces your server. Players don't need to install anything extra, and you don't need Go, Node.js, or to host a Minecraft server yourself.
+
+## Download
+
+Get the latest package from the [MCPrism releases page](https://github.com/pbxx/mcprism/releases/latest). Choose the file for your operating system and CPU architecture.
+
+<div class="install-options">
+
+| Platform | Package | How to launch |
+| --- | --- | --- |
+| Windows | `MCPrism-<version>-win-x64.exe` or `MCPrism-<version>-win-arm64.exe` | Portable executable. Open it from your Downloads folder; no installer is needed. |
+| macOS | `MCPrism-<version>-mac-x64.dmg` (Intel) or `MCPrism-<version>-mac-arm64.dmg` (Apple silicon) | Open the disk image, then drag **MCPrism** into your Applications folder. |
+| Linux | `MCPrism-<version>-linux-<arch>.AppImage` or `.deb` | Run the AppImage directly, or install the `.deb` package. |
+
+</div>
+
+Most Windows PCs and Intel Macs use `x64`. Apple silicon Macs and Windows on Arm use `arm64`. Linux packages are available for both `x64` and `arm64`.
+
+### Windows
+
+Open the downloaded `.exe`. If Windows SmartScreen warns about an unsigned app, choose **More info → Run anyway** after confirming you downloaded it from the official releases page.
+
+### macOS
+
+MCPrism's macOS builds are ad-hoc signed and not notarized. On first launch, macOS may say it cannot verify the app. Open **Applications** in Finder, right-click **MCPrism**, choose **Open**, and confirm. You can also approve it under **System Settings → Privacy & Security → Open Anyway**.
+
+If macOS still blocks the app, remove its quarantine flag in Terminal:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/MCPrism.app
+```
+
+### Linux
+
+For the AppImage, make it executable and run it:
+
+```sh
+chmod +x MCPrism-<version>-linux-<arch>.AppImage
+./MCPrism-<version>-linux-<arch>.AppImage
+```
+
+For the Debian package:
+
+```sh
+sudo apt install ./MCPrism-<version>-linux-<arch>.deb
+```
+
+Linux packages are built for both x64 and arm64, but native packaged runtime testing on Linux is still in progress.
+
+## Before you connect
+
+Make sure you have:
+
+- A desktop on the **same local network** as the players' devices, ideally on the same broadcast domain.
+- The upstream Bedrock server's hostname or IPv4 address, and its port if it isn't `19132`.
+- A current Minecraft Bedrock client on the player's device for NetherNet joins. Older clients may be able to use the legacy RakNet listener if the upstream supports it.
+
+Players' devices need direct access to the upstream server's NetherNet signaling and UDP game endpoints. MCPrism handles LAN discovery and the join handoff; the upstream still handles Microsoft authentication and allow-lists.
+
+## Next step
+
+[Add and activate a server](../quick-start/) to make it appear in LAN Games.
