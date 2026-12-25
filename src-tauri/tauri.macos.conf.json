@@ -3,7 +3,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "MCPrism Candidate",
+        "title": "MCPrism",
         "width": 420,
         "height": 750,
         "resizable": false,

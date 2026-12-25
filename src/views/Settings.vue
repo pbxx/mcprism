@@ -9,7 +9,7 @@ import serverDivider from '../components/serverlist/serverlist-divider.vue'
 const { interfaceList, localPortRange, legacyRakNet, listenerErrors, error } = storeToRefs(useDesktopStore())
 const lowPort = ref<number | string>(localPortRange.value[0])
 const highPort = ref<number | string>(localPortRange.value[1])
-const listenerProgram = import.meta.env.MODE === 'tauri' ? 'MCPrism Candidate' : 'nethernet-proxy'
+const listenerProgram = 'MCPrism'
 
 watch(localPortRange, ([low, high]) => {
     lowPort.value = low

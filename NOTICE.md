@@ -1,4 +1,4 @@
-# Third-party notices for the headless prototype
+# Third-party notices
 
 The LAN discovery and Bedrock transfer implementations and fixtures draw on
 [NetherNetProxy v0.2.1, revision 2dd77a2](https://github.com/FlowLabsWorks/NetherNetProxy/tree/2dd77a2c34402c264b5da4b495ce7adc0a32b390).
@@ -10,8 +10,8 @@ as the listener used to capture the Bedrock protocol data.
 
 The WebRTC driver uses the Apache-2.0
 [`nethernet` crate](https://docs.rs/crate/nethernet/0.1.1) and its `rtc` stack.
-See `Cargo.lock` for the resolved dependencies. A packaged candidate will
-need the full transitive dependency notices.
+See `Cargo.lock` for the resolved dependencies. Release packaging must include
+the required transitive dependency notices.
 
 ## NetherNetProxy license
 

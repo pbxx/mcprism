@@ -18,9 +18,9 @@ If the desktop has several adapters or a VPN, open **Settings → Network adapte
 NetherNet is always on while a server is active.
 
 - Allow inbound **UDP 7551** from your local network for Minecraft LAN discovery.
-- The bundled `nethernet-proxy` helper also uses additional UDP ports chosen automatically for the brief local WebRTC join session. In your firewall, allow inbound UDP for the bundled helper executable on private/local networks rather than only a single fixed port.
+- MCPrism also uses additional UDP ports chosen automatically for the brief local WebRTC join session. Allow inbound UDP for the MCPrism executable on private/local networks rather than only a single fixed port.
 
-On iOS, grant Minecraft **Local Network** access in the system settings. On Windows, allow the bundled helper through Windows Firewall for your local network if prompted.
+On iOS, grant Minecraft **Local Network** access in the system settings. On Windows, allow MCPrism through Windows Firewall for your local network if prompted.
 
 ### Legacy RakNet
 

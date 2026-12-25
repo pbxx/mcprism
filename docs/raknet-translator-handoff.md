@@ -1,6 +1,6 @@
 # RakNet-to-NetherNet translator handoff
 
-**Status:** Proposed for the [Rust/Tauri candidate](../rust-rewrite/README.md). The
+**Status:** Proposed for the [root Rust/Tauri application](../README.md). The
 current RakNet path has synthetic discovery and UDP relay coverage. A translated
 join and gameplay have not been implemented or tested. This is follow-on work
 to the [Rust rewrite parity gates](rust-rewrite-handoff.md#implementation-and-exit-gates).
@@ -24,10 +24,10 @@ secondary port range still apply only to RakNet.
 
 | Code | What it does today | Reuse for the bridge |
 | --- | --- | --- |
-| [`raknet.rs`](../rust-rewrite/crates/mcprism-core/src/raknet.rs) | `start_in_range` requires a valid Bedrock pong before binding UDP `19132` and the secondary port. `forward_listener` relays raw datagrams. | Reuse the probe, port selection, and pong format. Use a RakNet stack to accept connected sessions in bridge mode. |
-| [`lan.rs`](../rust-rewrite/crates/mcprism-core/src/lan.rs) and [`supervisor.rs`](../rust-rewrite/crates/mcprism-core/src/supervisor.rs) | Own adapter-scoped bindings, listener readiness, retry, and cancellation. | Keep the existing supervisor and adapter behavior; put relay/bridge selection under `run_raknet`. |
-| [`metadata.rs`](../rust-rewrite/crates/mcprism-core/src/metadata.rs) | Probes `/v1/join` using HTTPS first and bounded HTTP fallback. | Use validated metadata for the Bedrock protocol check and the bridge's local pong. A metadata response does not establish a join. |
-| [`nethernet/media.rs`](../rust-rewrite/crates/mcprism-core/src/nethernet/media.rs) and [`bedrock.rs`](../rust-rewrite/crates/mcprism-core/src/bedrock.rs) | Answer a local WebRTC offer and run the Bedrock join subset needed to send Transfer. | Reuse framing helpers where compatible. The existing protocol `2259` join templates do not provide a general gameplay session or a NetherNet client. |
+| [`raknet.rs`](../crates/mcprism-core/src/raknet.rs) | `start_in_range` requires a valid Bedrock pong before binding UDP `19132` and the secondary port. `forward_listener` relays raw datagrams. | Reuse the probe, port selection, and pong format. Use a RakNet stack to accept connected sessions in bridge mode. |
+| [`lan.rs`](../crates/mcprism-core/src/lan.rs) and [`supervisor.rs`](../crates/mcprism-core/src/supervisor.rs) | Own adapter-scoped bindings, listener readiness, retry, and cancellation. | Keep the existing supervisor and adapter behavior; put relay/bridge selection under `run_raknet`. |
+| [`metadata.rs`](../crates/mcprism-core/src/metadata.rs) | Probes `/v1/join` using HTTPS first and bounded HTTP fallback. | Use validated metadata for the Bedrock protocol check and the bridge's local pong. A metadata response does not establish a join. |
+| [`nethernet/media.rs`](../crates/mcprism-core/src/nethernet/media.rs) and [`bedrock.rs`](../crates/mcprism-core/src/bedrock.rs) | Answer a local WebRTC offer and run the Bedrock join subset needed to send Transfer. | Reuse framing helpers where compatible. The existing protocol `2259` join templates do not provide a general gameplay session or a NetherNet client. |
 
 ## First compatibility target
 
@@ -101,7 +101,7 @@ RakNet test used synthetic peers because a compatible device was unavailable.
 | Modern NetherNet regression | A modern client still discovers the LAN listing and arrives upstream via Transfer. Changing only RakNet settings leaves the modern listener running. |
 
 Run `cargo fmt --all --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`,
-and `cargo test --locked --workspace` from `rust-rewrite/`. Record actual device
+and `cargo test --locked --workspace` from the repository root. Record actual device
 results in [the NetherNet handoff](nethernet-handoff.md), including the app
 build, host OS/adapter, client build/protocol, upstream version/transport,
 authentication mode, and pass/fail for discovery and gameplay.

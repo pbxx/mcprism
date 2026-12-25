@@ -63,7 +63,7 @@ function serverSettings() {
     <div v-else-if="server && (isActiveServerDisplay || !server.active)" class="serverObject" :class="{ active: isActiveServerDisplay }">
         <div class="so-stack">
             <div class="ic-left">
-                <img src="../../assets/img/mc-block.png" />
+                <img src="/images/mc-block.png" />
             </div>
             <div class="ic-right">
                 <nameInfochip :server-motd="info?.serverMotd ?? 'Loading server info...'" />

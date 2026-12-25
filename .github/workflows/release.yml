@@ -73,21 +73,27 @@ jobs:
           - platform: win
             arch: x64
             runner: windows-2025
+            target: x86_64-pc-windows-msvc
           - platform: win
             arch: arm64
             runner: windows-2025
+            target: aarch64-pc-windows-msvc
           - platform: mac
             arch: x64
             runner: macos-15-intel
+            target: x86_64-apple-darwin
           - platform: mac
             arch: arm64
             runner: macos-15
+            target: aarch64-apple-darwin
           - platform: linux
             arch: x64
             runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
           - platform: linux
             arch: arm64
             runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
 
     steps:
       - uses: actions/checkout@v6
@@ -100,10 +106,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
-      - uses: actions/setup-go@v6
-        with:
-          go-version: '1.25.x'
-          cache: false
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libdbus-1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
       - name: Verify app version matches the release tag
         shell: bash
         env:
@@ -115,48 +121,28 @@ jobs:
             exit 1
           fi
       - run: bun install --frozen-lockfile
-      - name: Package desktop app and helper
+      - name: Build standalone Tauri executable
         shell: bash
         env:
           PLATFORM: ${{ matrix.platform }}
           ARCH: ${{ matrix.arch }}
+          RUST_TARGET: ${{ matrix.target }}
         run: |
-          args=("--$PLATFORM" "--$ARCH" --publish never)
-          if [[ "$PLATFORM" == mac ]]; then
-            # Re-sign the modified Electron bundle without a Developer ID certificate.
-            args+=(--config.mac.identity=- --config.mac.hardenedRuntime=false)
-          fi
-          bun run dist "${args[@]}" --config.artifactName='${productName}-${version}-${os}-${arch}.${ext}'
-      - name: Check expected packages
-        shell: bash
-        env:
-          PLATFORM: ${{ matrix.platform }}
-        run: |
-          case "$PLATFORM" in
-            win) extensions=(exe) ;;
-            mac) extensions=(dmg zip) ;;
-            linux) extensions=(AppImage deb) ;;
-          esac
-          shopt -s nullglob
-          for extension in "${extensions[@]}"; do
-            files=(dist/*."$extension")
-            if [[ ${#files[@]} != 1 || ! -s "${files[0]}" ]]; then
-              echo "::error::Expected one nonempty .$extension package."
-              exit 1
-            fi
-          done
+          rustup target add "$RUST_TARGET"
+          bun run tauri build --target "$RUST_TARGET" --no-bundle -- --locked
+          version=$(node -p 'require("./package.json").version')
+          extension=""
+          if [[ "$PLATFORM" == win ]]; then extension=".exe"; fi
+          mkdir -p release-assets
+          cp "target/$RUST_TARGET/release/mcprism$extension" \
+            "release-assets/MCPrism-$version-$PLATFORM-$ARCH$extension"
       - uses: actions/upload-artifact@v7
         with:
           name: release-${{ matrix.platform }}-${{ matrix.arch }}
           if-no-files-found: error
           overwrite: true
           compression-level: 0
-          path: |
-            dist/*.exe
-            dist/*.dmg
-            dist/*.zip
-            dist/*.AppImage
-            dist/*.deb
+          path: release-assets/*
 
   publish:
     name: Publish release
@@ -174,7 +160,7 @@ jobs:
           pattern: release-*
           path: release-assets
           merge-multiple: true
-      - name: Upload packages and publish the draft
+      - name: Upload executables and publish the draft
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -183,9 +169,9 @@ jobs:
         run: |
           shopt -s nullglob
           packages=(release-assets/*)
-          # Two Windows executables, two macOS DMGs and ZIPs, and two Linux AppImages and DEBs.
-          if [[ ${#packages[@]} != 10 ]]; then
-            echo "::error::Expected 10 release packages, found ${#packages[@]}."
+          # One standalone Tauri executable for each OS and architecture.
+          if [[ ${#packages[@]} != 6 ]]; then
+            echo "::error::Expected 6 release executables, found ${#packages[@]}."
             exit 1
           fi
 

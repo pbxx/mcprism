@@ -3,7 +3,10 @@ title: Install MCPrism
 description: Download and launch MCPrism on Windows, macOS, or Linux.
 ---
 
-MCPrism is a desktop app for Windows, macOS, and Linux. Release packages include everything the app needs, including the LAN helper that announces your server. Players don't need to install anything extra, and you don't need Go, Node.js, or to host a Minecraft server yourself.
+MCPrism is a Tauri desktop app with an in-process Rust LAN backend. Players
+don't need to install Bun, Rust, or another SDK, and you don't need to host a
+Minecraft server yourself. The Rust cutover is new; platform package and
+device verification is still in progress.
 
 ## Download
 
@@ -11,15 +14,15 @@ Get the latest package from the [MCPrism releases page](https://github.com/pbxx/
 
 <div class="install-options">
 
-| Platform | Package | How to launch |
+| Platform | Artifact | How to launch |
 | --- | --- | --- |
-| Windows | `MCPrism-<version>-win-x64.exe` or `MCPrism-<version>-win-arm64.exe` | Portable executable. Open it from your Downloads folder; no installer is needed. |
-| macOS | `MCPrism-<version>-mac-x64.dmg` (Intel) or `MCPrism-<version>-mac-arm64.dmg` (Apple silicon) | Open the disk image, then drag **MCPrism** into your Applications folder. |
-| Linux | `MCPrism-<version>-linux-<arch>.AppImage` or `.deb` | Run the AppImage directly, or install the `.deb` package. |
+| Windows | `MCPrism-<version>-win-x64.exe` or `MCPrism-<version>-win-arm64.exe` | Standalone executable; open it from Downloads. |
+| macOS | `MCPrism-<version>-mac-x64` (Intel) or `MCPrism-<version>-mac-arm64` (Apple silicon) | Run the executable from Terminal. |
+| Linux | `MCPrism-<version>-linux-x64` or `MCPrism-<version>-linux-arm64` | Run the executable from a terminal. |
 
 </div>
 
-Most Windows PCs and Intel Macs use `x64`. Apple silicon Macs and Windows on Arm use `arm64`. Linux packages are available for both `x64` and `arm64`.
+Most Windows PCs and Intel Macs use `x64`. Apple silicon Macs and Windows on Arm use `arm64`. Artifacts are standalone binaries, not installer bundles.
 
 ### Windows
 
@@ -27,30 +30,20 @@ Open the downloaded `.exe`. If Windows SmartScreen warns about an unsigned app, 
 
 ### macOS
 
-MCPrism's macOS builds are ad-hoc signed and not notarized. On first launch, macOS may say it cannot verify the app. Open **Applications** in Finder, right-click **MCPrism**, choose **Open**, and confirm. You can also approve it under **System Settings → Privacy & Security → Open Anyway**.
-
-If macOS still blocks the app, remove its quarantine flag in Terminal:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/MCPrism.app
-```
+Run the downloaded binary from Terminal. The raw executable is not a signed
+or notarized `.app` bundle; native launch and distribution checks are still
+pending.
 
 ### Linux
 
-For the AppImage, make it executable and run it:
+Mark the downloaded executable as executable if needed, then run it from a
+terminal. Native desktop runtime checks are still pending.
 
 ```sh
-chmod +x MCPrism-<version>-linux-<arch>.AppImage
-./MCPrism-<version>-linux-<arch>.AppImage
+chmod +x MCPrism-<version>-linux-<arch>
+./MCPrism-<version>-linux-<arch>
 ```
 
-For the Debian package:
-
-```sh
-sudo apt install ./MCPrism-<version>-linux-<arch>.deb
-```
-
-Linux packages are built for both x64 and arm64, but native packaged runtime testing on Linux is still in progress.
 
 ## Before you connect
 

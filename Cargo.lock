@@ -2134,7 +2134,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "mcprism-candidate"
+name = "mcprism"
 version = "0.1.0"
 dependencies = [
  "anyhow",

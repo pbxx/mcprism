@@ -1,8 +1,8 @@
 # MCPrism Rust rewrite handoff
 
-**Status:** The [Rust/Tauri candidate](../rust-rewrite/README.md) runs alongside the shipping Electron app. The headless Rust NetherNet path passed on an iPhone. Synthetic RakNet discovery and relay passed; the legacy-device test is waived for this port because no compatible client is available. Desktop and packaging verification are tracked separately.
+**Status:** The Rust/Tauri application has been moved to the repository root and is now the primary app. The headless Rust NetherNet path passed on an iPhone. Synthetic RakNet discovery and relay passed; the legacy-device test is waived for this port because no compatible client is available. Desktop and packaging verification remain incomplete.
 
-**Recommendation:** Build the replacement in `rust-rewrite/` alongside the shipping app. Use Tauri 2 and an in-process Rust backend for both LAN transports, status, persistence, and desktop lifecycle. Reuse the Vue/Pinia renderer and keep the Astro docs site. Once the replacement passes the release gates, move its Cargo workspace and Tauri entry point to the root and switch the default build in a separate cutover commit.
+**Cutover:** `crates/` and `src-tauri/` are now at the repository root. Tauri 2 owns both LAN transports, status, persistence, and desktop lifecycle. The Vue/Pinia renderer and Astro docs site remain. This migration does not close the outstanding platform/device release gates below.
 
 This scope removes Electron, the Node desktop runtime, and the bundled Go helper from the shipped app. Bun and the Vue/Vite toolchain still build the UI. An all-Rust UI is a separate decision: keeping the network core independent of Tauri allows a native UI later without repeating the protocol work.
 
@@ -24,13 +24,11 @@ The [NetherNet handoff](nethernet-handoff.md#implementation-and-verification) re
 ## Workspace and ownership
 
 ```text
-rust-rewrite/
-  Cargo.toml                    # Workspace
+  Cargo.toml                      # Workspace
   Cargo.lock
   rust-toolchain.toml
-  crates/mcprism-core/          # State, probes, listener supervisor, LAN protocols
-  src-tauri/                    # App/window lifecycle, IPC, packaging and app paths
-  [Tauri-specific Vite entry/config and build output]
+  crates/mcprism-core/            # State, probes, listener supervisor, LAN protocols
+  src-tauri/                      # App/window lifecycle, IPC, packaging and app paths
 src/                            # Shared Vue renderer
 shared/desktop.ts                # Renderer-facing contract during migration
 electron/ and helper/            # Shipping reference until cutover
@@ -79,7 +77,7 @@ site/                           # Independent docs site
 
 - Wire the candidate app through the shared renderer and typed adapter. Use [Tauri commands and events](https://v2.tauri.app/develop/calling-frontend/) to deliver snapshots and errors from the Rust state owner. Verify request/event ordering, absent bridge in the browser preview, early startup errors, and stale status handling.
 - Exercise every operation in the parity table through the packaged UI, including real-profile import and restart, deleted active server, partial readiness and retry. On macOS verify last-window close, Dock reopen and explicit quit separately.
-- Keep Electron CI ([current checks](../.github/workflows/ci.yml)) and add a candidate job for frozen frontend install, type-check/tests/build, `cargo fmt --all --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, and `cargo test --locked --workspace`. Run the Rust workspace checks from `rust-rewrite/` with Tauri's platform prerequisites installed. Build clean candidates without Go and verify that no legacy LAN or desktop processes ship. Check whether contributor builds still need standalone Node; keep the separate docs job's toolchain independent.
+- CI runs frozen frontend install, type-check/tests/build, `cargo fmt --all --check`, `cargo clippy --locked --workspace --all-targets -- -D warnings`, `cargo test --locked --workspace`, and a Tauri build. It still needs platform/package release gates before those targets can be advertised.
 
 **Exit:** A packaged Windows x64 candidate imports an Electron profile and passes the desktop workflows and the real iPhone NetherNet join with Rust owning the listening sockets. RakNet coverage for this port is synthetic relay verification.
 
@@ -99,9 +97,9 @@ site/                           # Independent docs site
 
 ### 5. Make Rust the default
 
-1. Save the approved candidate commit and last known-good Electron release as references. In a dedicated cutover commit, move the Cargo workspace, core crate and `src-tauri/` from `rust-rewrite/` to the root layout; retain `src/`, `shared/`, `site/` and `src/assets/img/onxbox.gif`. Update paths in Vite, Tauri, scripts, CI and package verification. Run the same gates on the moved build before publication.
-2. Switch the root build/dev/package entry points and the release workflow to Rust/Tauri. Remove `electron/`, `helper/`, the preload adapter, GameDig, Electron Builder and their obsolete scripts/configuration once the replacement passes the checks. Preserve the upstream attributions that still apply.
-3. Update [`AGENTS.md`](../AGENTS.md), [`README.md`](../README.md), [`changelog.md`](../changelog.md), [`docs/nethernet-handoff.md`](nethernet-handoff.md) and the [Starlight guides](../site/src/content/docs/getting-started/) for the actual build commands, package names, profile and log locations, firewall executable and supported combinations. Verify the site build and deployment path. If a post-release regression blocks users, point them to the last Electron release, then ship a forward fix or revert the cutover in source and build a new release; leave existing tags and profile files intact.
+1. The source cutover moved the workspace and Tauri entry point to the root and removed the Electron and Go source trees. The last Electron release remains the profile-import source and rollback reference.
+2. Root scripts, CI, and release builds now use Rust/Tauri with the Vue/Bun frontend. Release outputs are raw executables, not installer bundles; cross-platform package and license-notice gates remain.
+3. Keep [`AGENTS.md`](../AGENTS.md), [`README.md`](../README.md), [`docs/nethernet-handoff.md`](nethernet-handoff.md) and the [Starlight guides](../site/src/content/docs/getting-started/) aligned with actual build commands, profile/log paths, firewall executable and verified combinations. If a post-release regression blocks users, point them to the last Electron release and ship a forward fix; leave existing tags and profile files intact.
 
 ## Verification record
 
@@ -173,4 +171,15 @@ For each run record: app commit and artifact, desktop OS/version/arch, adapter/d
 | Upgrade | Real Electron profile → packaged Rust candidate → repeat launch → Electron rollback. Test failed import, malformed state and unavailable adapter. |
 | Cross-platform | Clean launches by format and native LAN smoke checks on Windows, macOS and Linux x64/arm64. Record cross-builds separately; WSL or emulation does not establish native support. |
 
-**Decisions before release:** minimum desktop OS versions, whether Windows needs an offline installer, macOS signing/notarization policy, and the device and artifact matrix ready to advertise. The first implementation slice is the Windows x64 headless NetherNet prototype in `rust-rewrite/`.
+**Decisions before release:** minimum desktop OS versions, Windows installer/portable policy, macOS signing/notarization policy, and the device and artifact matrix ready to advertise.
+
+### December 25, 2026 — root cutover verification
+
+After moving the workspace to the repository root, `cargo fmt --all --check`,
+`cargo clippy --locked --workspace --all-targets -- -D warnings`, and
+`cargo test --locked --workspace` passed (51 tests). Vue type-check, Vitest
+(1 test), Vite Tauri renderer build, and a Windows x64 Tauri debug executable
+build also passed. The local Bun was 1.2.21; the rewritten lockfile passed
+`bun install --frozen-lockfile` with that version, but the documented Bun 1.5
+toolchain was not available for this check. No native macOS/Linux, arm64, or
+device join was performed as part of the cutover.

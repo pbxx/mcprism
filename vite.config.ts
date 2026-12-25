@@ -5,10 +5,11 @@ export default defineConfig(({ mode }) => {
   const tauri = mode === 'tauri'
   return {
     base: './',
+    publicDir: 'assets',
     plugins: [vue()],
     server: tauri ? { host: '127.0.0.1', port: 1420, strictPort: true } : undefined,
     build: {
-      outDir: tauri ? 'rust-rewrite/tauri-dist' : 'vuedist',
+      outDir: tauri ? 'tauri-dist' : 'dist',
     },
   }
 })

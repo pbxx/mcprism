@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Replaced the Electron desktop runtime and bundled Go helper with a Tauri
+  desktop app and in-process Rust LAN backend. Existing Electron profiles can
+  be imported read-only on first launch.
+- Release builds now produce standalone executables; installer bundles and
+  native runtime verification remain outstanding.
+
 ## [0.2.0](https://github.com/pbxx/mcprism/compare/0.1.0...v0.2.0) (2026-12-25)
 
 

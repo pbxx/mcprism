@@ -100,7 +100,7 @@ fn init_desktop(app: &tauri::AppHandle) -> Result<Desktop> {
                 .with_filter(
                     Targets::new()
                         .with_target("mcprism_core", tracing::Level::DEBUG)
-                        .with_target("mcprism_candidate", tracing::Level::INFO),
+                        .with_target("mcprism", tracing::Level::INFO),
                 ),
         )
         .init();

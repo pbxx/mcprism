@@ -11,10 +11,8 @@ node_modules
 .DS_Store
 dist
 dist-ssr
-vuedist
+/target
 tauri-dist
-electron-dist
-helper-dist
 coverage
 *.local
 

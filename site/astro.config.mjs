@@ -2,6 +2,7 @@ import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
 export default defineConfig({
+  publicDir: '../assets/public',
   site: 'https://pbxx.github.io',
   base: '/mcprism',
   integrations: [
@@ -10,7 +11,7 @@ export default defineConfig({
       description:
         'Turn public Minecraft Bedrock servers into LAN games on your network, with no DNS changes required.',
       logo: {
-        src: './src/assets/mcprism-only.png',
+        src: '../assets/images/mcprism-only.png',
         alt: '',
         replacesTitle: true,
       },
