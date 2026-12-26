@@ -766,6 +766,152 @@ mod tests {
         assert!(transport.transfer_written);
     }
 
+    fn unhex(hex: &str) -> Vec<u8> {
+        let bytes = hex.as_bytes();
+        assert_eq!(bytes.len() % 2, 0);
+        bytes
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| (hex_digit(pair[0]) << 4) | hex_digit(pair[1]))
+            .collect()
+    }
+
+    #[derive(Default)]
+    struct RecordingTransport {
+        requests: VecDeque<Vec<u8>>,
+        writes: Vec<Vec<u8>>,
+    }
+
+    impl PacketTransport for RecordingTransport {
+        async fn read_packet(&mut self) -> Result<Vec<u8>> {
+            self.requests
+                .pop_front()
+                .context("fixture transport ran out of requests")
+        }
+
+        async fn write_packet(&mut self, packet: &[u8]) -> Result<()> {
+            self.writes.push(packet.to_vec());
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn known_request_and_raw_deflate_fixtures_decode_independently() {
+        // RequestNetworkSettings (id 193, varint c1 01) announcing protocol 2259 (0x08d3),
+        // framed as one uncompressed batch packet with no compression selector.
+        let request = unhex("06c101000008d3");
+        let frames = decode_batch(&request, false).unwrap();
+        assert_eq!(
+            frames,
+            vec![Frame {
+                id: ID_REQUEST_NETWORK_SETTINGS,
+                payload: vec![0x00, 0x00, 0x08, 0xd3],
+            }]
+        );
+
+        // Raw DEFLATE (no zlib header/trailer) of a 320-byte two-frame batch, generated with
+        // zlib -15. Frame 11 has 300 bytes ((i*7+3) mod 256); frame 85 has "fixture.example".
+        // These opaque payloads test batch framing, not complete StartGame/Transfer packets.
+        let mut fixture = vec![0x00];
+        fixture.extend_from_slice(&unhex("5bcbc4cdcc252821afa66b62ede419101e979a535cd5d8d13f6dee92d59b761e387eeeea9dc7af3efef8cfc62b22ada469606ee7ea131c9598915f56dbd23d69e682e5ebb6ee397ceae28dfbcfde7ef9cdc429202ea7aa636ce5e8e11f169b925d54d9d0de3775cee2551b77ec3f76f6caed472f3f7cffc7ca232ca5a8a16f66ebe21d1499909e575ad3dc3571c6fc656bb7ec3e74f2c2f57b4fdf7cfec5c8c12f26aba26d64e9e0ee171a939c555851dfd63b65f6a2951bb6ef3b7ae6f2ad872fde7ffbcbc22d24a9a0ae676ae3ec1518119f965b52ddd43961fabca56b36ef3a78e2fcb5bb4f5e7ffac9c0ce272aa3ac656861efe61b129d9459505ed7da3379d6c215ebb7ed3d72fad2cd07cfdf7dfd438aff0542d3322b4a4a8b52f5522b12730b725201"));
+        let frames = decode_batch(&fixture, true).unwrap();
+        assert_eq!(frames.len(), 2);
+        assert_eq!(frames[0].id, ID_START_GAME);
+        assert_eq!(
+            frames[0].payload,
+            (0..300)
+                .map(|i| ((i * 7 + 3) % 256) as u8)
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(frames[1].id, ID_TRANSFER);
+        assert_eq!(frames[1].payload, b"fixture.example");
+    }
+
+    #[test]
+    fn request_network_settings_header_masks_nonzero_subclient_bits() {
+        // Game packet header is a varuint32: 10-bit packet ID, 2-bit sender sub-client ID, and
+        // 2-bit target sub-client ID. Source:
+        // https://wiki.bedrock.dev/servers/bedrock#gamepacket-header
+        // These are fixed varint headers for ID 193 (0x0c1) across all 16 sender/target pairs,
+        // indexed by target * 4 + sender. This regression covers only ID extraction and batch
+        // framing with those bits set; it does not model a complete split-screen session or claim
+        // console capture/support.
+        const HEADERS: [&str; 16] = [
+            "c101", "c109", "c111", "c119", "c121", "c129", "c131", "c139", "c141", "c149", "c151",
+            "c159", "c161", "c169", "c171", "c179",
+        ];
+        let expected_payload = 2259u32.to_be_bytes().to_vec();
+        for target in 0u32..4 {
+            for sender in 0u32..4 {
+                let index = (target * 4 + sender) as usize;
+                let header = unhex(HEADERS[index]);
+                let header_value = u32::from(header[0] & 0x7f) | (u32::from(header[1]) << 7);
+                assert_eq!(header_value & 0x3ff, ID_REQUEST_NETWORK_SETTINGS);
+                assert_eq!((header_value >> 10) & 0x3, sender);
+                assert_eq!((header_value >> 12) & 0x3, target);
+
+                // Packet length 6: 2-byte header plus 4-byte protocol 2259 payload.
+                let mut uncompressed = vec![0x06];
+                uncompressed.extend_from_slice(&header);
+                uncompressed.extend_from_slice(&expected_payload);
+                let expected = vec![Frame {
+                    id: ID_REQUEST_NETWORK_SETTINGS,
+                    payload: expected_payload.clone(),
+                }];
+                assert_eq!(decode_batch(&uncompressed, false).unwrap(), expected);
+
+                // Same batch after compression is enabled, wrapped with selector 0xff.
+                let mut wrapped = vec![0xff];
+                wrapped.extend_from_slice(&uncompressed);
+                assert_eq!(decode_batch(&wrapped, true).unwrap(), expected);
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn join_sequence_serializes_fixed_network_settings_and_transfer_bytes() {
+        // Independently framed client batches (Bedrock packet length, packet id, payload).
+        // Inputs contain only fields consumed by this join state machine, not full client logins.
+        let client_batches = [
+            "ff0101",   // Login (compression selector 0xff)
+            "ff020802", // ResourcePackClientResponse: send packs
+            "ff020803", // ResourcePackClientResponse: stack finished
+            "ff0171",   // SetLocalPlayerAsInitialised (pre-spawn)
+            "ff0145",   // RequestChunkRadius
+            "ff0171",   // SetLocalPlayerAsInitialised (post-spawn)
+        ];
+        for (request_hex, protocol) in [("06c101000008d3", 2259u32), ("06c101000008d2", 2258u32)] {
+            let mut batches = vec![unhex(request_hex)];
+            batches.extend(client_batches.iter().map(|hex| unhex(hex)));
+            let mut transport = RecordingTransport {
+                requests: batches.into_iter().collect(),
+                writes: Vec::new(),
+            };
+            // A fallback protocol that disagrees with the request confirms the request wins.
+            transfer(&mut transport, "bedrock.example.com", 19132, 2259)
+                .await
+                .unwrap();
+            assert_eq!(transport.requests.len(), 0);
+            assert_eq!(transport.writes.len(), 7);
+
+            let expected_settings = if protocol >= PROTOCOL_2670 {
+                unhex("0d8f010001000000000000000000")
+            } else {
+                unhex("0c8f0100010000000000000000")
+            };
+            let expected_transfer = if protocol >= PROTOCOL_2670 {
+                // selector 0xff, packet len 26, id 85, host len 19, host, port LE, 3 flags
+                unhex("ff1a5513626564726f636b2e6578616d706c652e636f6dbc4a000000")
+            } else {
+                unhex("ff195513626564726f636b2e6578616d706c652e636f6dbc4a0000")
+            };
+
+            assert_eq!(transport.writes[0], expected_settings);
+            assert_eq!(transport.writes[6], expected_transfer);
+        }
+    }
+
     #[tokio::test]
     async fn refused_resource_packs_fail() {
         let mut transport = TestTransport::with_requests(vec![

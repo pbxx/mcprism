@@ -82,6 +82,59 @@ RakNet replied after a dropped probe and recovered automatically after an
 occupied UDP `19132` was released. Changing legacy settings and retrying left
 the ready NetherNet listener running. These tests did not use a Minecraft client.
 
+## Automated packet regression suites
+
+The Rust tests include independent NetherNet wire vectors generated with the
+pinned Go encoder, fixed RakNet datagrams sent through local UDP peers, and
+Bedrock NetworkSettings/Transfer byte expectations at the protocol-2259 boundary.
+NetherNet listener tests exercise reliable signaling retries and acknowledgement
+cancellation; media tests exercise local WebRTC batch framing and reassembly.
+Fixture provenance is documented alongside the tests. These are synthetic
+protocol fixtures and local peers, not captured Minecraft sessions.
+
+Run `cargo test --locked -p lancube-core` to include all packet suites. They also
+run in the normal workspace CI tests. Physical-device discovery, broadcast
+delivery, and arrival on the upstream remain separate checks recorded above.
+
+December 25, 2026 verification: Windows x64 workspace tests passed with default
+test parallelism, including the local UDP and WebRTC packet suites. Workspace
+formatting and Clippy (`-D warnings`) also passed. The local Tauri test build
+required adding the installed Windows SDK's `x64` tools directory to `PATH` for
+`rc.exe`. No physical console was used for this automated verification.
+
+### Console-specific evidence and regression scope
+
+- **PS4 reliable signaling:** [go-nethernet #82](https://github.com/df-mc/go-nethernet/pull/82)
+  documents PS4/BDS 26.70 packet observations: version 1, reliable message/ACK
+  packet IDs 3/4, sequences starting at 1, and retries after 100, 200, 400, then
+  500 ms intervals. The local signaling suite exercises this behavior.
+- **Small LAN answers:** [go-nethernet #79](https://github.com/df-mc/go-nethernet/pull/79)
+  reports Xbox dropping fragmented answers; #82 also reports PS4 needing a
+  short answer. The local listener test checks the generated LAN answer stays
+  within the documented 1140-byte signal budget, fits a 1280-byte IP packet,
+  and omits the HTTP-signaling identity assertion. This checks the generated
+  loopback answer, not every physical multi-adapter configuration.
+- **Nintendo MTU report:** a [Switch 26.62 field report](https://github.com/Pugmatt/BedrockConnect/issues/730#issuecomment-6723781155)
+  describes resource-pack stalls disappearing with a 1400-byte Wi-Fi MTU.
+  The large-batch WebRTC regression checks actual datagrams in both directions
+  against that IPv4 MTU budget. The report suggests fragmentation sensitivity;
+  it does not establish a universal Nintendo packet-size limit.
+- **Split-screen headers:** the [Bedrock packet header](https://wiki.bedrock.dev/servers/bedrock#gamepacket-header)
+  includes two-bit sender and target subclient IDs above the ten-bit packet ID.
+  Fixed header fixtures check packet-ID extraction for all 16 combinations.
+  This is framing coverage, not verification of complete split-screen joins.
+- **PS5 and Nintendo HTTPS after Transfer:** [BedrockConnect #730](https://github.com/Pugmatt/BedrockConnect/issues/730)
+  includes PS5 26.70 captures showing HTTPS on the signaling port and rejection
+  of an untrusted certificate, followed by successful joins using a matching
+  hostname and publicly trusted certificate. It also includes Switch/Switch 2
+  connection reports, including successful HTTPS deployments. The Transfer
+  fixtures verify the original hostname and port survive serialization.
+  Certificate trust, console DNS, and direct upstream connectivity need device
+  checks; a successful local WebRTC test does not establish those results.
+
+These upstream observations inform regression cases; they are not LANCube
+PS4, PS5, or Nintendo compatibility certifications or console packet captures.
+
 ## References
 
 - [Mojang: Bedrock 26.60 changelog](https://www.minecraft.net/en-us/article/minecraft--bedrock-edition-26-60-changelog)

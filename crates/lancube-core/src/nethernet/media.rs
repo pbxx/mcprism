@@ -347,7 +347,7 @@ fn select_local_ipv4(peer: SocketAddr, adapter: Option<&Adapter>) -> Result<Ipv4
 #[cfg(test)]
 mod tests {
     use super::*;
-    use nethernet::{connection::Connection, session::Session};
+    use nethernet::{connection::Connection, protocol::Message, session::Session};
 
     #[tokio::test]
     async fn negotiated_data_channel_carries_bedrock_transfer() -> Result<()> {
@@ -434,5 +434,255 @@ mod tests {
         host.abort();
         let _ = host.await;
         test.context("Synthetic WebRTC exchange timed out")?
+    }
+
+    fn put_uvarint(buf: &mut Vec<u8>, mut value: u32) {
+        while value >= 0x80 {
+            buf.push((value as u8) | 0x80);
+            value >>= 7;
+        }
+        buf.push(value as u8);
+    }
+
+    fn read_uvarint(data: &[u8]) -> Option<(u32, usize)> {
+        let mut value = 0u32;
+        for (i, &byte) in data.iter().take(5).enumerate() {
+            value |= u32::from(byte & 0x7f) << (7 * i);
+            if byte & 0x80 == 0 {
+                return Some((value, i + 1));
+            }
+        }
+        None
+    }
+
+    fn write_bedrock_frame(body: &mut Vec<u8>, id: u32, payload: &[u8]) {
+        let mut packet = Vec::new();
+        put_uvarint(&mut packet, id);
+        packet.extend_from_slice(payload);
+        put_uvarint(body, packet.len() as u32);
+        body.extend_from_slice(&packet);
+    }
+
+    fn decode_bedrock_batch(batch: &[u8]) -> Result<Vec<(u32, Vec<u8>)>> {
+        let plain;
+        let body = match batch.first().context("empty Bedrock batch")? {
+            0xff => &batch[1..],
+            0x00 => {
+                use std::io::Read;
+                let mut inflated = Vec::new();
+                flate2::read::DeflateDecoder::new(&batch[1..]).read_to_end(&mut inflated)?;
+                plain = inflated;
+                &plain[..]
+            }
+            other => bail!("unexpected Bedrock compression marker {other:#x}"),
+        };
+        let mut frames = Vec::new();
+        let mut rest = body;
+        while !rest.is_empty() {
+            let (length, n) = read_uvarint(rest).context("bad Bedrock frame length")?;
+            ensure!(n <= rest.len() && length > 0 && length as usize <= rest.len() - n);
+            let packet = &rest[n..n + length as usize];
+            rest = &rest[n + length as usize..];
+            let (header, hn) = read_uvarint(packet).context("bad Bedrock packet header")?;
+            frames.push((header & 0x3ff, packet[hn..].to_vec()));
+        }
+        Ok(frames)
+    }
+
+    #[tokio::test]
+    async fn reassembles_large_bedrock_batch_and_preserves_server_batch_framing() -> Result<()> {
+        use std::io::Write;
+
+        let client = UdpSocket::bind("127.0.0.1:0").await?;
+        let client_addr = client.local_addr()?;
+        let (session, description) = Session::new(client_addr, true, Instant::now())?;
+        let (mut connection, mut offers) =
+            Connection::connect(session, description, 43, "server".to_owned(), IceMode::Full);
+        let mut offer = offers.remove(0);
+        offer.network_id = "client".to_owned();
+        let (_input, candidates) = mpsc::channel(1);
+        let (signals, mut result) = mpsc::channel(1);
+        let host = tokio::spawn(run(
+            offer,
+            client_addr,
+            None,
+            "bedrock.example.com".parse()?,
+            2259,
+            candidates,
+            signals,
+        ));
+
+        // Synthetic compressed Bedrock batch fixture, not a complete captured Login packet: an
+        // ignored opaque packet with ID 58 (LevelChunk) and deterministic pseudo-random bytes,
+        // followed by the minimal Login frame (ID 1, empty payload) accepted by this driver. The
+        // opaque frame is not a valid full LevelChunk; it only forces raw DEFLATE output across
+        // NetherNet's 10,000-byte data-channel segment boundary.
+        let mut state = 0x1234_5678u32;
+        let opaque_payload: Vec<u8> = (0..18_000)
+            .map(|_| {
+                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                (state >> 24) as u8
+            })
+            .collect();
+        let mut body = Vec::new();
+        write_bedrock_frame(&mut body, 58, &opaque_payload);
+        write_bedrock_frame(&mut body, 1, &[]);
+        let mut encoder =
+            flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::new(6));
+        encoder.write_all(&body)?;
+        let mut large_compressed_batch = vec![0x00];
+        large_compressed_batch.extend_from_slice(&encoder.finish()?);
+        let segments = Message::split_into_segments(Bytes::from(large_compressed_batch.clone()))?;
+        assert!(
+            segments.len() >= 2,
+            "test batch must cross the data-channel segment boundary"
+        );
+
+        // Regression guard motivated by a Nintendo Switch user report where changing Wi-Fi
+        // MTU from 1500 to 1400 worked around a join issue (possible IPv4 fragmentation, not
+        // a definitive diagnosis):
+        // https://github.com/Pugmatt/BedrockConnect/issues/730#issuecomment-6723781155
+        // Assert actual emitted and received IPv4 UDP datagrams, including 28-byte IPv4/UDP
+        // headers, fit a 1400-byte MTU across both ends of the real data-channel path. This
+        // checks DTLS/SCTP packet sizes, not just application Message segments; it is a
+        // conservative regression target from that user report, not console certification.
+        const IPV4_UDP_HEADER_SIZE: usize = 28;
+        const PATH_MTU: usize = 1400;
+        let assert_fits_mtu = |size: usize, direction: &str| {
+            assert!(
+                size + IPV4_UDP_HEADER_SIZE <= PATH_MTU,
+                "{direction} UDP datagram {size} + {IPV4_UDP_HEADER_SIZE} header bytes exceeds {PATH_MTU}"
+            );
+        };
+
+        let test = tokio::time::timeout(Duration::from_secs(20), async {
+            let mut answer = result.recv().await.context("Missing WebRTC answer")?;
+            assert_eq!(answer.signal_type, SignalType::Answer);
+            answer.network_id = "server".to_owned();
+            connection.handle(ConnectionInput::Signal(answer, Instant::now()))?;
+
+            let mut buffer = vec![0; MAX_DATAGRAM_SIZE];
+            let mut wake = Duration::from_millis(1);
+            let mut stage = 0;
+            loop {
+                while let Some(output) = connection.poll() {
+                    match output {
+                        SessionOutput::Send(packet, addr) => {
+                            assert_fits_mtu(packet.len(), "emitted");
+                            client.send_to(&packet, addr).await?;
+                        }
+                        SessionOutput::Wait(duration) => {
+                            wake = duration.max(Duration::from_millis(1))
+                        }
+                        SessionOutput::Event(SessionEvent::Ready) => {
+                            connection.handle(ConnectionInput::Send(
+                                Channel::Reliable,
+                                Bytes::from_static(&[6, 0xc1, 1, 0, 0, 8, 0xd3]),
+                                Instant::now(),
+                            ))?
+                        }
+                        SessionOutput::Event(SessionEvent::Failed) => {
+                            bail!("Synthetic WebRTC client failed")
+                        }
+                        SessionOutput::Message(Channel::Reliable, batch) => {
+                            match stage {
+                                0 => {
+                                    assert_eq!(
+                                        batch,
+                                        [13, 0x8f, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+                                    );
+                                    connection.handle(ConnectionInput::Send(
+                                        Channel::Reliable,
+                                        Bytes::from(large_compressed_batch.clone()),
+                                        Instant::now(),
+                                    ))?;
+                                }
+                                1 => {
+                                    assert_eq!(batch, [0xff, 5, 2, 0, 0, 0, 0]);
+                                    let frames = decode_bedrock_batch(&batch)?;
+                                    assert_eq!(frames, vec![(2, vec![0, 0, 0, 0])]);
+                                }
+                                2 => {
+                                    let frames = decode_bedrock_batch(&batch)?;
+                                    assert_eq!(frames, vec![(6, vec![0; 22])]);
+                                    connection.handle(ConnectionInput::Send(
+                                        Channel::Reliable,
+                                        Bytes::from_static(&[0xff, 2, 8, 2]),
+                                        Instant::now(),
+                                    ))?;
+                                }
+                                3 => {
+                                    let frames = decode_bedrock_batch(&batch)?;
+                                    assert_eq!(frames.len(), 1);
+                                    assert_eq!(frames[0].0, 7);
+                                    connection.handle(ConnectionInput::Send(
+                                        Channel::Reliable,
+                                        Bytes::from_static(&[0xff, 2, 8, 3]),
+                                        Instant::now(),
+                                    ))?;
+                                }
+                                4 => {
+                                    let frames = decode_bedrock_batch(&batch)?;
+                                    let ids: Vec<u32> = frames.iter().map(|f| f.0).collect();
+                                    assert_eq!(ids, [313, 337, 11, 162]);
+                                    assert!(frames[2].1.windows(8).any(|w| w == b"transfer"));
+                                    assert_eq!(frames[3].1, [0]);
+                                    connection.handle(ConnectionInput::Send(
+                                        Channel::Reliable,
+                                        Bytes::from_static(&[0xff, 1, 69]),
+                                        Instant::now(),
+                                    ))?;
+                                }
+                                5 => {
+                                    let frames = decode_bedrock_batch(&batch)?;
+                                    let ids: Vec<u32> = frames.iter().map(|f| f.0).collect();
+                                    assert_eq!(ids, [70, 2, 145]);
+                                    assert_eq!(frames[1].1, [0, 0, 0, 3]);
+                                    connection.handle(ConnectionInput::Send(
+                                        Channel::Reliable,
+                                        Bytes::from_static(&[0xff, 1, 113]),
+                                        Instant::now(),
+                                    ))?;
+                                }
+                                6 => {
+                                    let frames = decode_bedrock_batch(&batch)?;
+                                    assert_eq!(frames.len(), 1);
+                                    assert_eq!(frames[0].0, 85);
+                                    let mut expected_payload = vec![19];
+                                    expected_payload.extend_from_slice(b"bedrock.example.com");
+                                    expected_payload.extend_from_slice(&19132u16.to_le_bytes());
+                                    expected_payload.extend_from_slice(&[0, 0, 0]);
+                                    assert_eq!(frames[0].1, expected_payload);
+                                    return Ok::<_, anyhow::Error>(());
+                                }
+                                _ => unreachable!(),
+                            }
+                            stage += 1;
+                        }
+                        SessionOutput::Message(Channel::Unreliable, _) => {}
+                    }
+                }
+                tokio::select! {
+                    biased;
+                    received = client.recv_from(&mut buffer) => {
+                        let (size, addr) = received?;
+                        assert_fits_mtu(size, "received");
+                        connection.handle(ConnectionInput::Packet(
+                            buffer[..size].to_vec().into_boxed_slice(),
+                            addr,
+                            Instant::now(),
+                        ))?;
+                    }
+                    _ = tokio::time::sleep(wake) => {
+                        connection.handle(ConnectionInput::Timeout(Instant::now()))?
+                    },
+                }
+            }
+        })
+        .await;
+
+        host.abort();
+        let _ = host.await;
+        test.context("Large-batch synthetic WebRTC exchange timed out")?
     }
 }

@@ -62,6 +62,22 @@ bun run tauri dev
 | `cargo clippy --locked --workspace --all-targets -- -D warnings` | Lint the Rust workspace. |
 | `cargo test --locked --workspace` | Run Rust tests. |
 
+### Protocol packet tests
+
+Run the packet suites without launching Tauri or connecting to a public server:
+
+```sh
+cargo test --locked -p lancube-core nethernet::
+cargo test --locked -p lancube-core raknet::
+cargo test --locked -p lancube-core bedrock::
+```
+
+These suites exercise binary packet fixtures and local UDP/WebRTC peers.
+They run as part of the normal Rust tests in CI. Wire fixtures are synthetic
+protocol examples, not captures from a Minecraft client. Real-device LAN
+discovery and joining are tracked separately in the
+[verification record](docs/nethernet-handoff.md).
+
 For headless LAN checks, list adapters and probe an upstream status without
 launching the desktop app:
 

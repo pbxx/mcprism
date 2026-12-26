@@ -725,6 +725,288 @@ pub(crate) mod tests {
         java_server.abort();
     }
 
+    // Fixed RakNet wire fixtures. These are hand-authored protocol packets, not
+    // captured from a real client, and are deliberately independent of the
+    // packet builders used by production code in this module.
+    const UNCONNECTED_PING_FIXTURE: &[u8] = &[
+        0x01, // UnconnectedPing
+        0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, // ping time
+        0x00, 0xff, 0xff, 0x00, 0xfe, 0xfe, 0xfe, 0xfe, 0xfd, 0xfd, 0xfd, 0xfd, 0x12, 0x34, 0x56,
+        0x78, // magic
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, // client guid
+    ];
+
+    const UNCONNECTED_PONG_FIXTURE: &[u8] = &[
+        0x1c, // UnconnectedPong
+        0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, // echoed ping time
+        0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, // server guid
+        0x00, 0xff, 0xff, 0x00, 0xfe, 0xfe, 0xfe, 0xfe, 0xfd, 0xfd, 0xfd, 0xfd, 0x12, 0x34, 0x56,
+        0x78, // magic
+        0x00, 0x3d, // status length (61)
+        b'M', b'C', b'P', b'E', b';', b'F', b'i', b'x', b't', b'u', b'r', b'e', b';', b'8', b'0',
+        b'0', b';', b'1', b'.', b'2', b'1', b'.', b'0', b';', b'4', b';', b'1', b'2', b';', b'1',
+        b'2', b'3', b';', b'w', b'o', b'r', b'l', b'd', b';', b'S', b'u', b'r', b'v', b'i', b'v',
+        b'a', b'l', b';', b'1', b';', b'4', b'9', b'0', b'0', b'1', b';', b'1', b'9', b'1', b'3',
+        b'3',
+    ];
+
+    // Frame set 0x80, 3-byte little-endian sequence 0, reliable ordered frame
+    // flags 0x60, 2-byte big-endian bit length, 3-byte reliable index, 3-byte
+    // ordering index + channel. Body is ConnectionRequest (0x09): 18 bytes.
+    const CONNECTION_REQUEST_FIXTURE: &[u8] = &[
+        0x80, 0x00, 0x00, 0x00, // frame set + sequence number (LE)
+        0x60, 0x00, 0x90, // reliable ordered, 18-byte payload (144 bits)
+        0x00, 0x00, 0x00, // reliable message index (LE)
+        0x00, 0x00, 0x00, 0x00, // ordering index (LE) + channel
+        0x09, // ConnectionRequest
+        0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11, // client guid
+        0x00, 0x00, 0x01, 0x8f, 0x12, 0x34, 0x56, 0x78, // request time
+        0x00, // security disabled
+    ];
+
+    // ConnectionRequestAccepted (0x10): client address, system index, ten
+    // internal addresses, request time, and acceptance time. IPv4 addresses are
+    // RakNet form: version 4, complemented address octets, then port.
+    const CONNECTION_REQUEST_ACCEPTED_FIXTURE: &[u8] = &[
+        0x80, 0x01, 0x00, 0x00, // frame set + sequence number (LE)
+        0x60, 0x03, 0x00, // reliable ordered, 96-byte payload (768 bits)
+        0x01, 0x00, 0x00, // reliable message index (LE)
+        0x01, 0x00, 0x00, 0x00, // ordering index (LE) + channel
+        0x10, // ConnectionRequestAccepted
+        0x04, 0x80, 0xff, 0xff, 0xfe, 0x7a, 0x4a, // client 127.0.0.1 address
+        0x00, 0x00, // system index
+        0x04, 0x80, 0xff, 0xff, 0xfe, 0x7a, 0x4a, // internal address 0
+        0x04, 0x80, 0xff, 0xff, 0xfe, 0x7a, 0x4a, // internal address 1
+        0x04, 0x80, 0xff, 0xff, 0xfe, 0x7a, 0x4a, // internal address 2
+        0x04, 0x80, 0xff, 0xff, 0xfe, 0x7a, 0x4a, // internal address 3
+        0x04, 0x80, 0xff, 0xff, 0xfe, 0x7a, 0x4a, // internal address 4
+        0x04, 0x80, 0xff, 0xff, 0xfe, 0x7a, 0x4a, // internal address 5
+        0x04, 0x80, 0xff, 0xff, 0xfe, 0x7a, 0x4a, // internal address 6
+        0x04, 0x80, 0xff, 0xff, 0xfe, 0x7a, 0x4a, // internal address 7
+        0x04, 0x80, 0xff, 0xff, 0xfe, 0x7a, 0x4a, // internal address 8
+        0x04, 0x80, 0xff, 0xff, 0xfe, 0x7a, 0x4a, // internal address 9
+        0x00, 0x00, 0x01, 0x8f, 0x12, 0x34, 0x56, 0x78, // request time
+        0x00, 0x00, 0x01, 0x8f, 0x12, 0x34, 0x56, 0x90, // acceptance time
+    ];
+
+    // ConnectedPing (0x00) with an 8-byte client time inside a reliable ordered
+    // frame set; payload is 9 bytes (72 bits).
+    const CLIENT_CONNECTED_PING_FIXTURE: &[u8] = &[
+        0x80, 0x02, 0x00, 0x00, // frame set + sequence number (LE)
+        0x60, 0x00, 0x48, // reliable ordered, 9-byte payload (72 bits)
+        0x02, 0x00, 0x00, // reliable message index (LE)
+        0x02, 0x00, 0x00, 0x00, // ordering index (LE) + channel
+        0x00, // ConnectedPing
+        0x00, 0x00, 0x01, 0x8f, 0x12, 0x34, 0x56, 0x78, // client time
+    ];
+
+    // ConnectedPong (0x03) echoing ping time plus server pong time; payload is
+    // 17 bytes (136 bits).
+    const SERVER_CONNECTED_PONG_FIXTURE: &[u8] = &[
+        0x80, 0x03, 0x00, 0x00, // frame set + sequence number (LE)
+        0x60, 0x00, 0x88, // reliable ordered, 17-byte payload (136 bits)
+        0x03, 0x00, 0x00, // reliable message index (LE)
+        0x03, 0x00, 0x00, 0x00, // ordering index (LE) + channel
+        0x03, // ConnectedPong
+        0x00, 0x00, 0x01, 0x8f, 0x12, 0x34, 0x56, 0x78, // ping time
+        0x00, 0x00, 0x01, 0x8f, 0x12, 0x34, 0x59, 0x00, // pong time
+    ];
+
+    fn assert_reliable_ordered_frame(
+        packet: &[u8],
+        sequence: u32,
+        reliable: u32,
+        ordering: u32,
+        payload_id: u8,
+    ) -> &[u8] {
+        assert_eq!(packet[0], 0x80, "frame set id");
+        assert_eq!(&packet[1..4], &sequence.to_le_bytes()[..3]);
+        assert_eq!(packet[4], 0x60, "reliable ordered flags");
+        let bit_length = u16::from_be_bytes([packet[5], packet[6]]) as usize;
+        assert_eq!(&packet[7..10], &reliable.to_le_bytes()[..3]);
+        assert_eq!(&packet[10..13], &ordering.to_le_bytes()[..3]);
+        assert_eq!(packet[13], 0, "ordering channel");
+        let payload = &packet[14..];
+        assert_eq!(bit_length, payload.len() * 8);
+        assert_eq!(payload[0], payload_id);
+        payload
+    }
+
+    #[test]
+    fn fixed_raknet_fixtures_match_protocol_layout() {
+        assert_eq!(UNCONNECTED_PING_FIXTURE.len(), 33);
+        assert_eq!(UNCONNECTED_PING_FIXTURE[0], 0x01);
+        assert_eq!(&UNCONNECTED_PING_FIXTURE[9..25], &RAKNET_MAGIC);
+        assert_eq!(UNCONNECTED_PONG_FIXTURE.len(), 96);
+        assert_eq!(UNCONNECTED_PONG_FIXTURE[0], 0x1c);
+        assert_eq!(&UNCONNECTED_PONG_FIXTURE[1..9], &PING_NONCE);
+        assert_eq!(&UNCONNECTED_PONG_FIXTURE[17..33], &RAKNET_MAGIC);
+        assert_eq!(
+            u16::from_be_bytes([UNCONNECTED_PONG_FIXTURE[33], UNCONNECTED_PONG_FIXTURE[34],])
+                as usize,
+            UNCONNECTED_PONG_FIXTURE.len() - 35
+        );
+
+        let request = assert_reliable_ordered_frame(CONNECTION_REQUEST_FIXTURE, 0, 0, 0, 0x09);
+        assert_eq!(request.len(), 18);
+        assert_eq!(
+            &request[1..9],
+            &[0x88, 0x77, 0x66, 0x55, 0x44, 0x33, 0x22, 0x11]
+        );
+        assert_eq!(
+            &request[9..17],
+            &[0x00, 0x00, 0x01, 0x8f, 0x12, 0x34, 0x56, 0x78]
+        );
+        assert_eq!(request[17], 0);
+
+        let accepted =
+            assert_reliable_ordered_frame(CONNECTION_REQUEST_ACCEPTED_FIXTURE, 1, 1, 1, 0x10);
+        assert_eq!(accepted.len(), 96);
+        let address = [0x04, 0x80, 0xff, 0xff, 0xfe, 0x7a, 0x4a];
+        assert_eq!(&accepted[1..8], &address);
+        assert_eq!(&accepted[8..10], &[0, 0]);
+        for index in 0..10 {
+            let start = 10 + index * 7;
+            assert_eq!(&accepted[start..start + 7], &address);
+        }
+
+        let ping = assert_reliable_ordered_frame(CLIENT_CONNECTED_PING_FIXTURE, 2, 2, 2, 0x00);
+        assert_eq!(ping.len(), 9);
+        let pong = assert_reliable_ordered_frame(SERVER_CONNECTED_PONG_FIXTURE, 3, 3, 3, 0x03);
+        assert_eq!(pong.len(), 17);
+        assert_eq!(&pong[1..9], &ping[1..9]);
+    }
+
+    #[tokio::test]
+    async fn probe_uses_fixed_unconnected_ping_and_accepts_only_valid_pong_fixture() {
+        let upstream = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let addr = upstream.local_addr().unwrap();
+        let server = tokio::spawn(async move {
+            let mut buf = [0u8; 128];
+            let (length, from) = timeout(Duration::from_secs(2), upstream.recv_from(&mut buf))
+                .await
+                .expect("probe did not send a ping")
+                .unwrap();
+            assert_eq!(&buf[..length], UNCONNECTED_PING_FIXTURE);
+
+            // Foreign nonce and corrupted magic must not satisfy the probe.
+            // Give each rejected packet different metadata so returning either
+            // one would fail the expected status assertion below.
+            let mut wrong_nonce = UNCONNECTED_PONG_FIXTURE.to_vec();
+            wrong_nonce[1] ^= 0xff;
+            wrong_nonce[40..47].copy_from_slice(b"BadNonc");
+            upstream.send_to(&wrong_nonce, from).await.unwrap();
+            let mut wrong_magic = UNCONNECTED_PONG_FIXTURE.to_vec();
+            wrong_magic[17] ^= 0xff;
+            wrong_magic[40..47].copy_from_slice(b"BadMagc");
+            upstream.send_to(&wrong_magic, from).await.unwrap();
+            upstream
+                .send_to(UNCONNECTED_PONG_FIXTURE, from)
+                .await
+                .unwrap();
+        });
+
+        let status = timeout(Duration::from_secs(3), probe_addr("127.0.0.1", addr.port()))
+            .await
+            .expect("probe timed out")
+            .expect("valid fixed pong fixture must satisfy the probe");
+        server.await.unwrap();
+        assert_eq!(
+            status,
+            RakNetStatus {
+                name: "Fixture".into(),
+                version: "1.21.0".into(),
+                protocol: 800,
+                players: 4,
+                max_players: 12,
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn relays_fixed_raknet_offline_and_connected_packet_fixtures() {
+        let _guard = PRIMARY_LOCK.lock().await;
+        let upstream = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+        let upstream_addr = upstream.local_addr().unwrap();
+        let relay = start_with_options(
+            "127.0.0.1",
+            upstream_addr.port(),
+            0,
+            None,
+            RelayOptions::default(),
+        )
+        .await
+        .unwrap();
+        let primary = SocketAddr::from((Ipv4Addr::LOCALHOST, relay.primary_port()));
+        let secondary = SocketAddr::from((Ipv4Addr::LOCALHOST, relay.secondary_port()));
+        let client = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await.unwrap();
+
+        // Offline discovery on the primary port: ping is forwarded verbatim and
+        // the upstream pong's advertised port is rewritten to the relay port.
+        client
+            .send_to(UNCONNECTED_PING_FIXTURE, primary)
+            .await
+            .unwrap();
+        let (ping, primary_peer) = recv_from(&upstream, Duration::from_secs(1)).await;
+        assert_eq!(ping, UNCONNECTED_PING_FIXTURE);
+
+        upstream
+            .send_to(UNCONNECTED_PONG_FIXTURE, primary_peer)
+            .await
+            .unwrap();
+        let (pong, from) = recv_from(&client, Duration::from_secs(1)).await;
+        assert_eq!(from, primary);
+        assert_eq!(&pong[..35], &UNCONNECTED_PONG_FIXTURE[..35]);
+        assert_eq!(
+            std::str::from_utf8(&pong[35..]).unwrap(),
+            format!(
+                "MCPE;Fixture;800;1.21.0;4;12;123;world;Survival;1;{};19133",
+                relay.primary_port()
+            )
+        );
+
+        // Connected handshake on the secondary port: ConnectionRequest reaches
+        // the upstream byte-for-byte and ConnectionRequestAccepted returns unchanged.
+        client
+            .send_to(CONNECTION_REQUEST_FIXTURE, secondary)
+            .await
+            .unwrap();
+        let (request, secondary_peer) = recv_from(&upstream, Duration::from_secs(1)).await;
+        assert_eq!(request, CONNECTION_REQUEST_FIXTURE);
+        assert_ne!(
+            secondary_peer, primary_peer,
+            "each local listener needs an independent upstream session"
+        );
+
+        upstream
+            .send_to(CONNECTION_REQUEST_ACCEPTED_FIXTURE, secondary_peer)
+            .await
+            .unwrap();
+        let (accepted, from) = recv_from(&client, Duration::from_secs(1)).await;
+        assert_eq!(from, secondary);
+        assert_eq!(accepted, CONNECTION_REQUEST_ACCEPTED_FIXTURE);
+
+        // Connected ping/pong data keeps flowing bidirectionally on the same
+        // session without pong-style rewriting.
+        client
+            .send_to(CLIENT_CONNECTED_PING_FIXTURE, secondary)
+            .await
+            .unwrap();
+        let (game, source) = recv_from(&upstream, Duration::from_secs(1)).await;
+        assert_eq!(source, secondary_peer);
+        assert_eq!(game, CLIENT_CONNECTED_PING_FIXTURE);
+
+        upstream
+            .send_to(SERVER_CONNECTED_PONG_FIXTURE, secondary_peer)
+            .await
+            .unwrap();
+        let (reply, from) = recv_from(&client, Duration::from_secs(1)).await;
+        assert_eq!(from, secondary);
+        assert_eq!(reply, SERVER_CONNECTED_PONG_FIXTURE);
+
+        relay.shutdown().await;
+    }
+
     #[tokio::test]
     async fn busy_secondary_releases_primary() {
         let _guard = PRIMARY_LOCK.lock().await;

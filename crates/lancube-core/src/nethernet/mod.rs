@@ -591,4 +591,309 @@ mod tests {
         lan::bind(port, None).unwrap();
         upstream_task.abort();
     }
+
+    async fn recv_discovery(socket: &UdpSocket, wait: Duration) -> (Vec<u8>, DiscoveryPacket) {
+        timeout(wait, async {
+            let mut buffer = [0; 4096];
+            loop {
+                let (size, _) = socket.recv_from(&mut buffer).await.unwrap();
+                if let Ok(packet) = wire::open_packet(&buffer[..size]) {
+                    return (buffer[..size].to_vec(), packet);
+                }
+            }
+        })
+        .await
+        .expect("timed out waiting for NetherNet UDP packet")
+    }
+
+    #[tokio::test]
+    async fn answers_offer_with_reliable_signal_retry_until_ack_then_stops() {
+        use nethernet::connection::{Connection, IceMode};
+        use nethernet::session::Session;
+
+        const CLIENT_ID: u64 = 0x1234;
+        const CONNECTION_ID: u64 = 42;
+
+        let http = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let target = http.local_addr().unwrap().to_string().parse().unwrap();
+        let upstream_task = tokio::spawn(async move {
+            while let Ok((mut request, _)) = http.accept().await {
+                if !matches!(request.read_u8().await, Ok(b'G')) {
+                    continue;
+                }
+                let mut bytes = Vec::new();
+                while !bytes.ends_with(b"\r\n\r\n") {
+                    bytes.push(request.read_u8().await.unwrap());
+                }
+                let body = r#"{"name":"Example","version":"26.70","protocol":2259,"players":1,"maxPlayers":8}"#;
+                let response = format!(
+                    "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: {}\r\n\r\n{body}",
+                    body.len()
+                );
+                let _ = request.write_all(response.as_bytes()).await;
+            }
+        });
+
+        let socket = lan::bind(0, None).unwrap();
+        let port = socket.local_addr().unwrap().port();
+        let listener = SocketAddr::from(([127, 0, 0, 1], port));
+        let (ready, mut read_ready) = watch::channel(Availability::default());
+        let (stop, stopped) = oneshot::channel();
+        let task = tokio::spawn(serve_until(
+            socket,
+            target,
+            None,
+            ready,
+            async {
+                let _ = stopped.await;
+            },
+            Duration::from_secs(30),
+        ));
+        timeout(
+            Duration::from_secs(5),
+            read_ready.wait_for(|state| state.advertised),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+
+        let client = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let client_addr = client.local_addr().unwrap();
+        client
+            .send_to(&wire::build_request(CLIENT_ID).unwrap(), listener)
+            .await
+            .unwrap();
+        let (raw_response, response) = recv_discovery(&client, Duration::from_secs(1)).await;
+        assert_eq!(response.kind, PacketKind::Response);
+        assert_ne!(response.sender, CLIENT_ID);
+        // The advertisement is an encrypted datagram, not a plaintext server-card blob.
+        assert!(!raw_response.windows(7).any(|window| window == b"Example"));
+        let world = response.sender;
+
+        let (session, description) =
+            Session::new(client_addr, true, std::time::Instant::now()).unwrap();
+        let (_connection, mut offers) = Connection::connect(
+            session,
+            description,
+            CONNECTION_ID,
+            world.to_string(),
+            IceMode::Full,
+        );
+        let offer = offers.remove(0);
+        let offer_nonce = 0x55aa;
+        let offer_sequence = 7;
+        client
+            .send_to(
+                &wire::build_reliable(
+                    CLIENT_ID,
+                    world,
+                    offer_nonce,
+                    offer_sequence,
+                    &offer.to_string(),
+                )
+                .unwrap(),
+                listener,
+            )
+            .await
+            .unwrap();
+
+        // The listener acknowledges the reliable offer from the peer.
+        let (_, ack) = recv_discovery(&client, Duration::from_secs(2)).await;
+        assert_eq!(ack.kind, PacketKind::Ack);
+        assert_eq!(ack.sender, world);
+        assert_eq!(ack.recipient, CLIENT_ID);
+        assert_eq!((ack.nonce, ack.sequence), (offer_nonce, offer_sequence));
+
+        // PS4 26.70 LAN peers rely on reliable discovery version 1, signaling sequence starting
+        // at 1, no public-HTTP identity in the answer SDP, short signaling text, and MTU-safe
+        // datagrams (go-nethernet PR #82: https://github.com/df-mc/go-nethernet/pull/82;
+        // short/fragmented LAN answer context: PR #79, https://github.com/df-mc/go-nethernet/pull/79).
+        // These are PS4-observed LAN constraints assumed shared on this wire, not a PS5/Switch verification.
+        assert_eq!(response.version, 1);
+        // The media driver's answer travels back as a reliable signal addressed to the peer.
+        let (first_answer_bytes, first_answer) =
+            recv_discovery(&client, Duration::from_secs(3)).await;
+        assert_eq!(first_answer.kind, PacketKind::Message);
+        assert!(first_answer.reliable);
+        assert_eq!(first_answer.sender, world);
+        assert_eq!(first_answer.recipient, CLIENT_ID);
+        assert_eq!(first_answer.version, 1);
+        assert_eq!(first_answer.sequence, 1);
+        let signal = Signal::from_string(&first_answer.data, CLIENT_ID.to_string()).unwrap();
+        assert_eq!(signal.signal_type, SignalType::Answer);
+        assert_eq!(signal.connection_id, CONNECTION_ID);
+        assert_eq!(signal.network_id, CLIENT_ID.to_string());
+        assert!(signal.data.contains("v=0"));
+        assert!(signal.data.contains("m=application"));
+        assert!(
+            !signal.data.contains("a=identity"),
+            "LAN answer must omit public-HTTP identity for PS4 26.70 compatibility"
+        );
+        assert!(
+            first_answer.data.len() <= 1140,
+            "PS4-compatible signaling text is {} bytes",
+            first_answer.data.len()
+        );
+        // IPv4 + UDP header overhead is 28 bytes; keep the datagram within a conservative 1280 MTU.
+        assert!(
+            first_answer_bytes.len() + 28 <= 1280,
+            "NetherNet signaling datagram with UDP/IP overhead exceeds 1280 bytes: {}",
+            first_answer_bytes.len() + 28
+        );
+
+        // Without an acknowledgement the listener retransmits the identical datagram.
+        let (retry_bytes, retry) = recv_discovery(&client, Duration::from_secs(2)).await;
+        assert_eq!(retry.kind, PacketKind::Message);
+        assert!(retry.reliable);
+        assert_eq!(retry.sender, world);
+        assert_eq!(retry.recipient, CLIENT_ID);
+        assert_eq!(
+            (retry.nonce, retry.sequence),
+            (first_answer.nonce, first_answer.sequence)
+        );
+        assert_eq!(retry.data, first_answer.data);
+        assert_eq!(retry_bytes, first_answer_bytes);
+
+        client
+            .send_to(
+                &wire::build_ack(CLIENT_ID, world, retry.nonce, retry.sequence).unwrap(),
+                listener,
+            )
+            .await
+            .unwrap();
+
+        // After the acknowledgement no further copy of that signal is retried.
+        let unexpected_retry = timeout(Duration::from_millis(450), async {
+            let mut buffer = [0; 4096];
+            loop {
+                let (size, _) = client.recv_from(&mut buffer).await.unwrap();
+                let Ok(packet) = wire::open_packet(&buffer[..size]) else {
+                    continue;
+                };
+                if packet.kind == PacketKind::Message
+                    && packet.reliable
+                    && packet.sequence == retry.sequence
+                {
+                    return packet;
+                }
+            }
+        })
+        .await;
+        assert!(
+            unexpected_retry.is_err(),
+            "listener retried an acknowledged signal: {:?}",
+            unexpected_retry.unwrap()
+        );
+
+        stop.send(()).unwrap();
+        timeout(Duration::from_secs(2), task)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        lan::bind(port, None).unwrap();
+        upstream_task.abort();
+    }
+
+    #[tokio::test]
+    async fn signaling_retries_unacknowledged_reliable_packet_until_exhausted() {
+        const WORLD: u64 = 0xfeed_face_u64;
+        const PEER_ID: u64 = 0x1234;
+        const NONCE: u64 = 0x99aa;
+
+        // Pin the observed cadence independently of the implementation's retry table.
+        assert_eq!(RETRY_DELAYS_MS, [100, 200, 400, 500, 500, 500, 500]);
+        let server_socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let peer_socket = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let peer = Peer {
+            id: PEER_ID,
+            address: peer_socket.local_addr().unwrap(),
+        };
+        let now = Instant::now();
+        let request = wire::open_packet(&wire::build_request(PEER_ID).unwrap()).unwrap();
+        let mut state = Signaling::default();
+        assert!(state.observe(peer, &request, now));
+
+        let signal = Signal::answer(77, "v=0\r\n".to_owned(), PEER_ID.to_string());
+        let before_send = Instant::now();
+        state
+            .send(&server_socket, WORLD, NONCE, peer, &signal)
+            .await
+            .unwrap();
+        let after_send = Instant::now();
+
+        // The first retry is scheduled exactly one configured interval after the initial send.
+        let initial = state.pending.values().next().unwrap();
+        assert_eq!(initial.attempts, 0);
+        assert!(initial.next >= before_send + Duration::from_millis(RETRY_DELAYS_MS[0]));
+        assert!(initial.next <= after_send + Duration::from_millis(RETRY_DELAYS_MS[0]));
+
+        let mut buffer = [0; 2048];
+        let (size, from) = timeout(Duration::from_secs(1), peer_socket.recv_from(&mut buffer))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(from.port(), server_socket.local_addr().unwrap().port());
+        let first_bytes = buffer[..size].to_vec();
+        let packet = wire::open_packet(&first_bytes).unwrap();
+        assert_eq!(packet.kind, PacketKind::Message);
+        assert!(packet.reliable);
+        assert_eq!(packet.sender, WORLD);
+        assert_eq!(packet.recipient, PEER_ID);
+        assert_eq!(packet.nonce, NONCE);
+        let parsed = Signal::from_string(&packet.data, PEER_ID.to_string()).unwrap();
+        assert_eq!(parsed.signal_type, SignalType::Answer);
+        assert_eq!(parsed.connection_id, 77);
+        let sequence = packet.sequence;
+
+        // One initial transmission plus every configured retry, each at its exact deadline and
+        // byte-identical, with no premature sends when ticking just before the deadline.
+        for attempt in 0..RETRY_DELAYS_MS.len() {
+            let (deadline, attempts) = {
+                let pending = state.pending.values().next().expect("pending retry");
+                (pending.next, pending.attempts)
+            };
+            assert_eq!(attempts, attempt);
+
+            state
+                .tick(&server_socket, deadline - Duration::from_nanos(1))
+                .await;
+            let premature = peer_socket.try_recv_from(&mut buffer);
+            assert!(
+                matches!(premature, Err(ref error) if error.kind() == std::io::ErrorKind::WouldBlock),
+                "premature retry before deadline {deadline:?}: {premature:?}"
+            );
+
+            state.tick(&server_socket, deadline).await;
+            let (size, _) = timeout(Duration::from_secs(1), peer_socket.recv_from(&mut buffer))
+                .await
+                .unwrap()
+                .unwrap();
+            assert_eq!(&buffer[..size], first_bytes.as_slice());
+            assert_eq!(
+                wire::open_packet(&buffer[..size]).unwrap().sequence,
+                sequence
+            );
+            if let Some(next_delay) = RETRY_DELAYS_MS.get(attempt + 1) {
+                let next = state.pending.values().next().unwrap();
+                assert_eq!(next.attempts, attempt + 1);
+                assert_eq!(next.next, deadline + Duration::from_millis(*next_delay));
+            }
+        }
+
+        // The next tick drops the exhausted packet without transmitting again.
+        assert_eq!(state.pending.len(), 1);
+        let last_deadline = state.pending.values().next().unwrap().next;
+        assert_eq!(
+            state.pending.values().next().unwrap().attempts,
+            RETRY_DELAYS_MS.len()
+        );
+        state.tick(&server_socket, last_deadline).await;
+        assert!(state.pending.is_empty());
+        let after_exhaustion = peer_socket.try_recv_from(&mut buffer);
+        assert!(
+            matches!(after_exhaustion, Err(ref error) if error.kind() == std::io::ErrorKind::WouldBlock),
+            "signaling sent after retry exhaustion: {after_exhaustion:?}"
+        );
+    }
 }

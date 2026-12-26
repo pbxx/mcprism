@@ -942,4 +942,209 @@ mod tests {
         bad_hex[4] = b'z';
         assert!(decode_response_body(&bad_hex).is_err());
     }
+
+    /// Fixed wire vectors generated independently by the pinned NetherNetProxy Go encoder:
+    /// `sealPacket`, `buildResponse`, `buildMessage`, `buildReliable`, and `buildAck` from
+    /// `cmd/nethernet-proxy/nethernet.go` at revision 2dd77a2 (the standalone
+    /// generator supplied the standard unsigned-varint helper for card encoding). The card and
+    /// response vectors include the local helper patch changing advertisement online-auth from
+    /// 1 to 0. These are synthetic upstream-encoder fixtures, not packet captures.
+    mod upstream_go_fixtures {
+        pub(super) const REQUEST_1234: &str = "faacab4b38910bc48af9f656652b6c85e89691281bfb871e17a511f64f1d6ed8ce2aaa25e9fddeba6f3aa8c109226479ff0f8709e13bf6858e2051c321db615e";
+        pub(super) const REQUEST_LARGE_SENDER: &str = "03c5f83a7013c55ed8c852004246fe4a233e1cc28fc91143889c7fb728054451cd68cd08bf3d655f5b110d5ec2aada22ff0f8709e13bf6858e2051c321db615e";
+        pub(super) const CARD_LOCAL_AUTH: &str = "07074c414e43756265a62307312e32362e3730134c414e437562653a205465737420576f726c640414020000000120303031313232333334343535363637373838393961616262636364646565666608";
+        pub(super) const RESPONSE_LOCAL_AUTH: &str = "a2e9b04dcce9307acc3a19011b204c8e4c937efd97c16f3fadfb2bbb10b83345110b3930b557d941d22cfd892ea207595d5d9256a5dbd20274f4a2d02b748b45541ccfc4a3d67d81976a931b523edf3539e414547f771a62e7c267b1d9dd052be2eb99c87937d0b0497b5af850f608ed21fc5015527aebfe06bf01678419412d5f7308f6d4f083fea333339e732183edc0202f1eb426bb95bed5608e5fd659b0382546aa75cd2fe2c6e8a1e9df01d62783418f68ce2d28196e7448e6753ba1fd41f34791beeef7eb98840be2b18f58850eaa70b7113ab34b8327dd9398eabbe3";
+        pub(super) const MESSAGE: &str = "b09acc38b580b49908d8a394e468323eec0d053de89e33668f36440a0cb753235c00dce4e1a2a33aeac3f8528f1c7534b9d29bc31b9338e6ad1fc6a46f8cbb7441c1c04d82587f9ba6f4a45a0582711bed2d61c0d927399e01b5d33fe80cb4d4";
+        pub(super) const RELIABLE: &str = "9a64f78966851d748da6d8fd02621687477dc4968bc71104f27320bf07095b55757a2568a08e7c54c8e4773a34e36712147c3a11b95fea3093d09511be504c10b234b7a2418f0c54a8570a0c0d55bc80c733eaea546f9abda2ca8df09650612e2d114f82d0803478cf779fa9439a9b3c01cf92cb219072c337c8b9ce7dcedb968e7123dedbcd88981c25e9ac7b710ead";
+        pub(super) const ACK: &str = "f147a3f94c7aac6d898cb4594a13f4bc234700806bd71e986357af546281c8176fb44dcbd1970a4974b041db72c2c90c6f417b329907821972ef13e7871c0955175cc03f8de77b4ee98de6fc91651d20";
+        pub(super) const UNKNOWN_KIND: &str = "389f531c74b9e3cc6cea595f423c32749ded19eaddcc6c3455e5b48652bc4112126cda6213be3c3d9cf218edf546126dc629052e70ed1ce992ae078e52ed302b";
+        pub(super) const SHORT_RESPONSE_BODY: &str = "43f1f904e02a88843a17ae285a577b32c19869b5442628d20c2d0cc90d9ad25bf267eebf44c4234f32425b29495492fffc6a7aa660965cba3495f9a6f1db4d53";
+        pub(super) const MESSAGE_DECLARED_TOO_LONG: &str = "4a6542e9150c310d00872b7e413381878f6cdcb271e2a0ab09ebcaec3f45125fca3ff5aa94afc29d9f1d599cdb0a8eae86c0c465a933d10bf305e1cb6cc77a353739cc47c7f342010bf731d245c3dd81";
+        pub(super) const RELIABLE_TRUNCATED_HEADER: &str = "39505506165c4a89d62ef78fddcf87f163fa3d15f132802ca4dc496be67b019a97a354afeaf1b350c09f67c75b5aa687883887b30679355a3f00b0a35b6443a5ff0f8709e13bf6858e2051c321db615e";
+        pub(super) const ACK_TRUNCATED_HEADER: &str = "cb61e5cbfd72a5bed357c5cf4187e5611f14cbd84e79b5a021a751eace1466d8799d4d8099851378577be1ef5a3c1d0a355a7b141b58b1fd6057e68b65752791";
+        pub(super) const RELIABLE_BAD_INNER_KIND: &str = "6c4cffc85021d43f6e790400eeb56b0c4d96a97a1bd769525d9b1e3add9f2c75ed1c48f671748a55a9407386427ab15c883887b30679355a3f00b0a35b6443a5ef2804f69e0a29309e8c5a31fc1ca09062410924fe60c63ef29590c16571e21cace4bc958e15f99e6322ea5454ce7be3";
+        pub(super) const RESPONSE_DECLARED_TOO_LONG: &str = "80a0b9f349840e619e9c96cf488dd0e6675ec663c1dee35233f5ae348ebbe26bf8534c1d6ad8c0bcbddb6d711fa3a52059ef03341b7e9b5cb35bb0cf1a6e6f75541ccfc4a3d67d81976a931b523edf3539e414547f771a62e7c267b1d9dd052be2eb99c87937d0b0497b5af850f608ed21fc5015527aebfe06bf01678419412d5f7308f6d4f083fea333339e732183edc0202f1eb426bb95bed5608e5fd659b0382546aa75cd2fe2c6e8a1e9df01d62783418f68ce2d28196e7448e6753ba1fd41f34791beeef7eb98840be2b18f58850eaa70b7113ab34b8327dd9398eabbe3";
+    }
+
+    fn fixture_hex(text: &str) -> Vec<u8> {
+        hex_decode(text.as_bytes()).unwrap()
+    }
+
+    #[test]
+    fn upstream_go_wire_fixtures_match_encoding_and_decoding() {
+        use upstream_go_fixtures::*;
+
+        for (fixture, sender) in [
+            (REQUEST_1234, 1234),
+            (REQUEST_LARGE_SENDER, 0x1122_3344_5566_7788),
+        ] {
+            let bytes = fixture_hex(fixture);
+            let packet = open_packet(&bytes).unwrap();
+            assert_eq!(packet.kind, PacketKind::Request);
+            assert_eq!(packet.sender, sender);
+            assert_eq!(packet.version, DISCOVERY_VERSION);
+            assert!(!packet.reliable);
+            assert_eq!(build_request(sender).unwrap(), bytes);
+        }
+
+        let card_bytes = fixture_hex(CARD_LOCAL_AUTH);
+        let expected_card = ServerCard::new(
+            "LANCube",
+            "1.26.70",
+            "LANCube: Test World",
+            "00112233445566778899aabbccddeeff",
+            2259,
+            2,
+            10,
+            1,
+        );
+        assert_eq!(ServerCard::decode(&card_bytes).unwrap(), expected_card);
+        assert_eq!(expected_card.encode(), card_bytes);
+        assert!(!expected_card.accepts_online_auth);
+        assert!(expected_card.accepts_self_signed_auth);
+        assert_eq!(expected_card.connection_type, 4);
+
+        let response_bytes = fixture_hex(RESPONSE_LOCAL_AUTH);
+        let response = open_packet(&response_bytes).unwrap();
+        assert_eq!(
+            response,
+            DiscoveryPacket {
+                kind: PacketKind::Response,
+                sender: 5678,
+                version: DISCOVERY_VERSION,
+                recipient: 0,
+                data: String::new(),
+                reliable: false,
+                nonce: 0,
+                sequence: 0,
+            }
+        );
+        assert_eq!(
+            build_response(5678, &expected_card).unwrap(),
+            response_bytes
+        );
+
+        let message_bytes = fixture_hex(MESSAGE);
+        assert_eq!(
+            open_packet(&message_bytes).unwrap(),
+            DiscoveryPacket {
+                kind: PacketKind::Message,
+                sender: 9,
+                version: DISCOVERY_VERSION,
+                recipient: 10,
+                data: "CONNECTRESPONSE 77 answer".to_owned(),
+                reliable: false,
+                nonce: 0,
+                sequence: 0,
+            }
+        );
+        assert_eq!(
+            build_message(9, 10, "CONNECTRESPONSE 77 answer").unwrap(),
+            message_bytes
+        );
+
+        let reliable_bytes = fixture_hex(RELIABLE);
+        assert_eq!(
+            open_packet(&reliable_bytes).unwrap(),
+            DiscoveryPacket {
+                kind: PacketKind::Message,
+                sender: 111,
+                version: DISCOVERY_VERSION,
+                recipient: 222,
+                data: "CONNECTREQUEST 5 hello world".to_owned(),
+                reliable: true,
+                nonce: 7,
+                sequence: 3,
+            }
+        );
+        assert_eq!(
+            build_reliable(111, 222, 7, 3, "CONNECTREQUEST 5 hello world").unwrap(),
+            reliable_bytes
+        );
+
+        let ack_bytes = fixture_hex(ACK);
+        assert_eq!(
+            open_packet(&ack_bytes).unwrap(),
+            DiscoveryPacket {
+                kind: PacketKind::Ack,
+                sender: 222,
+                version: DISCOVERY_VERSION,
+                recipient: 111,
+                data: String::new(),
+                reliable: false,
+                nonce: 7,
+                sequence: 3,
+            }
+        );
+        assert_eq!(build_ack(222, 111, 7, 3).unwrap(), ack_bytes);
+    }
+
+    #[test]
+    fn upstream_go_malformed_fixtures_are_rejected() {
+        use upstream_go_fixtures::*;
+
+        for (name, fixture) in [
+            ("unknown packet kind", UNKNOWN_KIND),
+            ("truncated response body", SHORT_RESPONSE_BODY),
+            (
+                "response declared longer than body",
+                RESPONSE_DECLARED_TOO_LONG,
+            ),
+            (
+                "message declared longer than data",
+                MESSAGE_DECLARED_TOO_LONG,
+            ),
+            ("reliable header truncated", RELIABLE_TRUNCATED_HEADER),
+            ("ack header truncated", ACK_TRUNCATED_HEADER),
+            (
+                "reliable embedded kind is not message",
+                RELIABLE_BAD_INNER_KIND,
+            ),
+        ] {
+            let bytes = fixture_hex(fixture);
+            assert!(
+                open_packet(&bytes).is_err(),
+                "accepted malformed fixture: {name}"
+            );
+        }
+    }
+
+    #[test]
+    fn fixed_wire_packets_reject_every_truncation_and_corruption() {
+        use upstream_go_fixtures::*;
+
+        for fixture in [
+            REQUEST_1234,
+            REQUEST_LARGE_SENDER,
+            RESPONSE_LOCAL_AUTH,
+            MESSAGE,
+            RELIABLE,
+            ACK,
+        ] {
+            let valid = fixture_hex(fixture);
+            assert!(open_packet(&valid).is_ok());
+            for cut in 0..valid.len() {
+                assert!(
+                    open_packet(&valid[..cut]).is_err(),
+                    "accepted {cut}-byte truncation of {fixture}"
+                );
+            }
+            for index in [0usize, HMAC_SIZE, valid.len() - 1] {
+                let mut corrupted = valid.clone();
+                corrupted[index] ^= 0x01;
+                assert!(
+                    open_packet(&corrupted).is_err(),
+                    "accepted corruption at byte {index} of {fixture}"
+                );
+            }
+        }
+
+        let card_bytes = fixture_hex(CARD_LOCAL_AUTH);
+        for cut in 0..card_bytes.len() {
+            assert!(
+                ServerCard::decode(&card_bytes[..cut]).is_err(),
+                "accepted {cut}-byte truncated advertisement card"
+            );
+        }
+    }
 }
