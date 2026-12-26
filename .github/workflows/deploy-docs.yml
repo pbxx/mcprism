@@ -1,13 +1,6 @@
 name: Deploy docs
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'site/**'
-      - 'assets/icons/lancube-desktop-icon.svg'
-      - 'scripts/generate-icons.mjs'
-      - '.github/workflows/deploy-docs.yml'
   workflow_dispatch:
 
 permissions:
