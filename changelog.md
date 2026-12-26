@@ -10,6 +10,13 @@
 - Release builds now produce standalone executables; installer bundles and
   native runtime verification remain outstanding.
 
+## [0.3.0](https://github.com/pbxx/mcprism/compare/v0.2.0...v0.3.0) (2026-12-26)
+
+
+### Features
+
+* rewrite desktop app in Rust and rename it LANCube ([b9be52e](https://github.com/pbxx/mcprism/commit/b9be52e055dde60787b7be2f8346ddc854addfdb))
+
 ## [0.2.0](https://github.com/pbxx/mcprism/compare/0.1.0...v0.2.0) (2026-12-25)
 
 

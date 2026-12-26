@@ -1,7 +1,7 @@
 {
   "name": "lancube",
   "productName": "LANCube",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "description": "A simple app that allows playing custom minecraft bedrock servers on consoles with LAN",
