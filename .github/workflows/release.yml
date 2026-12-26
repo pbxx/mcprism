@@ -66,6 +66,13 @@ jobs:
     needs: prepare
     if: needs.prepare.outputs.tag != ''
     runs-on: ${{ matrix.runner }}
+    env:
+      SCCACHE_BUCKET: lancube-artifacts
+      SCCACHE_REGION: us-west-002
+      SCCACHE_ENDPOINT: https://s3.us-west-002.backblazeb2.com
+      SCCACHE_S3_KEY_PREFIX: lancube/sccache/
+      AWS_ACCESS_KEY_ID: ${{ secrets.B2_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.B2_APPLICATION_KEY }}
     strategy:
       fail-fast: false
       matrix:
@@ -100,6 +107,17 @@ jobs:
         with:
           ref: ${{ needs.prepare.outputs.sha }}
           persist-credentials: false
+      - name: Set up sccache
+        if: env.AWS_ACCESS_KEY_ID != '' && env.AWS_SECRET_ACCESS_KEY != '' && env.SCCACHE_REGION != ''
+        uses: mozilla-actions/sccache-action@v0.0.11
+        with:
+          version: "v0.16.0"
+      - name: Enable sccache
+        if: env.AWS_ACCESS_KEY_ID != '' && env.AWS_SECRET_ACCESS_KEY != '' && env.SCCACHE_REGION != ''
+        shell: bash
+        run: |
+          echo "RUSTC_WRAPPER=sccache" >> "$GITHUB_ENV"
+          echo "CARGO_INCREMENTAL=0" >> "$GITHUB_ENV"
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
